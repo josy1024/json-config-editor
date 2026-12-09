@@ -4,6 +4,8 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unveröffentlicht
 
+* Neu: Auswahl als Dropdown mit `options` im Descriptor, Kurzform `["mic","global","mix"]` oder mit `label` und `description` pro Eintrag. Auswahl speichert sofort, Standard wählen entfernt den Key. Groß-/Kleinschreibung zählt nicht, geschrieben wird die Schreibweise aus dem Descriptor. Ein unbekannter Wert in der Datei erscheint als "⚠ … (unbekannt)" und wird nicht still überschrieben. `--validate` meldet einen Default außerhalb der Auswahl als Fehler, einen unbekannten User-Wert als Hinweis. Die Suche findet auch die Anzeigetexte der Auswahl
+* Beispiele: TestApp zeigt Dropdowns in drei Formen (mit Beschreibung, Kurzform, Zahlen), das PraxisRecorder-Beispiel hat `Audio:Mode`
 * Build: Die Version im exe-Manifest kommt jetzt automatisch aus der App-Version (`Directory.Build.props` bzw. Release-Tag). Bisher stand dort fix 1.0.0.0
 
 ## v0.4.3 – 25.11.2026

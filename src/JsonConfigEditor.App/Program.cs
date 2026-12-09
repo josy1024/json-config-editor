@@ -57,7 +57,8 @@ public static partial class Program
         {
             if (!cmd.HasTarget) return Fail("--validate braucht einen Pfad (Descriptor oder --base).", ExitCodes.BadArguments, gui: false);
             var r = ConfigValidation.Run(cmd.Options);
-            Out(r.Problems.Count == 0 ? "OK" : string.Join(Environment.NewLine, r.Problems));
+            var lines = r.Problems.Concat(r.Hints ?? []).ToList();
+            Out(r.Problems.Count == 0 && lines.Count == 0 ? "OK" : string.Join(Environment.NewLine, r.Problems.Count == 0 ? lines.Prepend("OK") : lines));
             return r.ExitCode;
         }
 

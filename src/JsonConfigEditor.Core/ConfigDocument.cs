@@ -378,6 +378,15 @@ public sealed partial class ConfigDocument
             if (f.Kind == FieldKind.String) f.Kind = FieldKind.Path;
         }
         if (fd.RelativeTo != null) f.RelativeToBase = fd.RelativeTo.Equals("base", StringComparison.OrdinalIgnoreCase);
+        if (fd.Options is { } options)
+        {
+            if (f.Kind is FieldKind.Array or FieldKind.Object) _warnings.Add($"Descriptor: {f.Key}.options gilt nicht für Listen und Objekte, ignoriert.");
+            else
+            {
+                f.Options = ConfigOption.Parse(options, f, _warnings);
+                if (f.Options.Count == 0) _warnings.Add($"Descriptor: {f.Key}.options hat keinen gültigen Eintrag, Feld bleibt ein normales Eingabefeld.");
+            }
+        }
         if (fd.List is { } list)
         {
             if (f.Kind != FieldKind.Array) _warnings.Add($"Descriptor: {f.Key}.list gilt nur für Listen, ignoriert.");

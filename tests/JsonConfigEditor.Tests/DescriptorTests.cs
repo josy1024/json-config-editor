@@ -14,7 +14,7 @@ public class DescriptorTests
             "Output:RootPath": { "type": "path", "pathKind": "folder", "emptyMeans": "Dokumente\\X", "warnCloudFolder": true },
             "Recording:SegmentMinSeconds": { "advanced": true, "type": "number", "unit": "s" },
             "Recording:FlushSeconds": { "hidden": true },
-            "Recording:MaxMinutes": { "min": 0, "zeroMeans": "unbegrenzt", "options": ["a"] },
+            "Recording:MaxMinutes": { "min": 0, "zeroMeans": "unbegrenzt", "optionsFromGlob": "*.bin" },
             "Models:Backend": { "restartRequired": true, "foo": 1 }
           }
         }
@@ -85,7 +85,7 @@ public class DescriptorTests
         Assert.Equal("Dokumente\\X", root.EmptyMeans);
 
         Assert.Equal(["Ausgabe", "Live-Text"], doc.Sections.Take(2).Select(s => s.Label));
-        Assert.Contains(doc.Warnings, w => w.Contains("MaxMinutes.options") && w.Contains("reserviert"));
+        Assert.Contains(doc.Warnings, w => w.Contains("MaxMinutes.optionsFromGlob") && w.Contains("reserviert"));
         Assert.Contains(doc.Warnings, w => w.Contains("Backend.foo") && w.Contains("unbekannt"));
     }
 

@@ -152,10 +152,77 @@ Keys im Format `Abschnitt:Key` wie bei `IConfiguration` (verschachtelt: `A:B:C`)
 | `expandEnv` | `%VAR%` auflösen für Prüfung und Anzeige (Default true) |
 | `relativeTo` | `base` = relativ zum Ordner der Basisdatei auflösen |
 | `warnCloudFolder` | warnen, wenn der Pfad in OneDrive/SharePoint liegt |
-
 | `list` | nur bei Arrays: Objekt mit `reorder`, `itemLabel`, `itemDetail` ([Listen sortieren](#listen-sortieren)) |
+| `options` | feste Auswahl als Dropdown ([Auswahl](#auswahl-options), ab 0.4.4) |
 
-Reserviert für später (v1 ignoriert sie mit Warnung im Log): `options`, `optionsFromGlob`, `provider`.
+Reserviert für später (v1 ignoriert sie mit Warnung im Log): `optionsFromGlob`, `provider`.
+
+### Auswahl (`options`)
+
+Ab 0.4.4. Für Werte, die nur aus einer festen Liste kommen dürfen, z. B. `Audio:Mode` in PraxisRecorder. Heute steht so etwas als Textfeld mit den erlaubten Werten in der Beschreibung, Tippfehler ("Mic", "mixed") fallen erst in der App auf.
+
+```json
+"Audio:Mode": {
+  "label": "Aufnehmen von",
+  "options": [
+    { "value": "mic",    "label": "Nur Mikrofon" },
+    { "value": "global", "label": "Nur Lautsprecher/Kopfhörer", "description": "z. B. die Gegenseite in Teams" },
+    { "value": "mix",    "label": "Mikrofon + Lautsprecher", "description": "nur mit Headset, sonst kommt der Text doppelt" }
+  ]
+}
+```
+
+Kurzform ohne Labels: `"options": ["mic", "global", "mix"]`, dann ist der Wert auch der Anzeigetext.
+
+Format:
+
+* Eintrag = String/Zahl/Bool (Kurzform) oder Objekt mit `value` (Pflicht), `label`, `description`.
+* `value` hat den JSON-Typ, der geschrieben wird: `"mic"` als String, `2` als Zahl, `true` als Bool. Alle Werte einer Liste haben denselben Typ. Passt er nicht zum Feldtyp (Feld `int`, Wert `"zwei"`), wird der Eintrag mit Hinweis ignoriert.
+* Vergleich: Strings ohne Groß/Klein (`"Mic"` in der Datei trifft `"mic"`), Zahlen nach Wert (`2` = `2.0`). Geschrieben wird immer der `value` aus dem Descriptor.
+* Doppelte Werte → der erste gilt, Hinweis. Leere Liste oder alles ungültig → `options` wird ignoriert, Feld bleibt ein normales Textfeld, Hinweis.
+
+Anzeige:
+
+* Dropdown (ComboBox, nicht editierbar) statt Textfeld, gleiche Breite wie Textfelder (210).
+* Im Dropdown pro Eintrag `label` fett, darunter klein `description`. Im geschlossenen Feld nur `label`.
+* Tooltip am Feld: der technische Wert (`mic`), damit IT und Doku zusammenpassen.
+* Herkunft, ↺ Zurücksetzen, Favorit, Sperre wie bei anderen Feldern. Gesperrt oder `readonly`: Dropdown ausgegraut, zeigt den Wert.
+* Standard-Hinweis im Tooltip von ↺ mit Label: "Standard: Nur Mikrofon (mic)".
+
+Unbekannter Wert in der Datei (von Hand eingetragen, ältere App-Version, Tippfehler):
+
+* Wird **nicht** still überschrieben. Das Dropdown zeigt ihn als zusätzlichen Eintrag "⚠ mixed (unbekannt)" oben, ausgewählt, mit Hinweis am Feld: "Wert steht nicht in der Auswahl, die App nimmt vermutlich ihren Standard".
+* Erst wenn der User etwas anderes wählt, wird geschrieben. Der unbekannte Eintrag verschwindet dann aus dem Dropdown.
+* `--validate` meldet einen Base- oder Machine-Default, der nicht in `options` steht, als Fehler (Exit-Code wie andere Descriptor-Fehler). Ein unbekannter Wert in der User-Datei ist nur ein Hinweis (Zeile "Hinweis User: …", Exit-Code bleibt 0).
+
+Speichern:
+
+* Auswahl = sofort speichern wie beim Schalter (kein Timer). Sparse-Write wie bisher: Auswahl = Default → Key fliegt raus.
+* Retry bei gesperrter Datei wie bei anderen Feldern: Dropdown zeigt die gewählte Option weiter, Hinweis "noch nicht gespeichert".
+
+Bedienung:
+
+* Tastatur: Tab auf das Dropdown, ↑ ↓ wechselt den Wert direkt (speichert), Alt+↓ oder F4 klappt auf, Anfangsbuchstabe springt.
+* Screenreader: Name = Feld-Label, Wert = Option-Label.
+* Suche findet auch Option-Labels und Werte (z. B. "Teams" findet `Audio:Mode` über die Beschreibung von `global`).
+
+Ohne Descriptor: keine Auto-Erkennung von Auswahlen, `options` gibt es nur im Descriptor. `optionsFromGlob` (Dateien aus einem Ordner, z. B. Whisper-Modelle) bleibt reserviert.
+
+Core-API:
+
+* `ConfigField.Options` (Liste von `ConfigOption(JsonNode Value, string Label, string? Description)`), `ConfigField.HasOptions`.
+* `ConfigOption? ConfigField.SelectedOption` (null = Wert unbekannt), `bool ConfigField.HasUnknownValue`.
+* Schreiben über das bestehende `ConfigWriter.Set(doc, key, option.Value)`. Set prüft: Feld mit `options` nimmt nur Werte aus der Liste, sonst `InvalidOperationException` (Schutz für DLL-Nutzer).
+
+Tests:
+
+* Descriptor: Kurzform, Objektform, gemischte Typen, doppelte Werte, leere Liste, falscher Typ → nur dieser Eintrag weg.
+* Auswahl `mix` → User-Datei `"Mode": "mix"`; Auswahl `mic` (Default) → Key weg.
+* Datei mit `"Mic"` → `mic` ausgewählt, nichts geschrieben. Datei mit `"mixed"` → `HasUnknownValue`, nichts geschrieben, bis gewählt wird.
+* `Set` mit Wert außerhalb der Liste → Fehler, Datei unverändert.
+* `--validate`: Base-Default nicht in `options` → Fehler.
+* Zahlen-Optionen (`2` vs `2.0`) und Bool-Optionen.
+* Beispiele (`samples/`): TestApp bekommt `Runtime:RestartBehavior` als Auswahl (Objektform) und ein Zahlen-Feld in Kurzform, das PraxisRecorder-Beispiel `Audio:Mode`.
 
 ### Listen sortieren
 
@@ -411,7 +478,7 @@ Manuell:
 ## 13. Später
 
 * ✅ Eigene Favoriten des Users (Stern am Feld, in `_jsonConfigEditor.favorites` der User-Datei gespeichert).
-* Enum-Dropdown (`options`), z. B. `auto | vulkan | cpu`.
+* ✅ Auswahl-Dropdown (`options`) ([Auswahl](#auswahl-options)), ab 0.4.4.
 * Datei-aus-Ordner (`optionsFromGlob`), z. B. Whisper-Modelle aus dem Modellordner.
 * ✅ Listen sortieren mit ▲ ▼ und Alt+↑ ↓ ([Listen sortieren](#listen-sortieren)). Später: Einträge hinzufügen und löschen, Vorschläge per `provider` der App (z. B. alle angesteckten Mikros).
 * IT-Admin-Modus: Machine-Datei schreiben, Werte sperren.

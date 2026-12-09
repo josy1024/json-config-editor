@@ -51,10 +51,11 @@ public sealed class FieldViewModel : ObservableObject
     public string? Unit => Field.Unit;
     public string SectionLabel => _owner.SectionLabel(Field.Section);
 
-    public bool IsBool => Field.Kind == FieldKind.Bool;
-    public bool IsNumber => Field.Kind is FieldKind.Int or FieldKind.Number;
-    public bool IsText => Field.Kind == FieldKind.String;
-    public bool IsPath => Field.Kind == FieldKind.Path;
+    public bool IsOptions => Field.HasOptions;
+    public bool IsBool => Field.Kind == FieldKind.Bool && !IsOptions;
+    public bool IsNumber => Field.Kind is FieldKind.Int or FieldKind.Number && !IsOptions;
+    public bool IsText => Field.Kind == FieldKind.String && !IsOptions;
+    public bool IsPath => Field.Kind == FieldKind.Path && !IsOptions;
     public bool IsArray => Field.Kind is FieldKind.Array or FieldKind.Object;
 
     public bool IsLocked => Field.IsLocked;
@@ -90,7 +91,9 @@ public sealed class FieldViewModel : ObservableObject
         {
             if (!Field.HasDefault) return "";
             var d = Field.DefaultValue;
-            var s = d is JsonValue v && v.TryGetValue<string>(out var str) ? str : d?.ToJsonString() ?? "null";
+            if (Field.OptionFor(d) is { } opt)
+                return opt.Label == opt.ValueText ? $"Standard: {opt.Label}" : $"Standard: {opt.Label} ({opt.ValueText})";
+            var s =d is JsonValue v && v.TryGetValue<string>(out var str) ? str : d?.ToJsonString() ?? "null";
             return s.Length == 0 && Field.EmptyMeans != null ? $"Standard: leer = {Field.EmptyMeans}" : $"Standard: {s}";
         }
     }
@@ -133,6 +136,48 @@ public sealed class FieldViewModel : ObservableObject
     }
 
     public string ArraySummary => Field.ArrayCount == 0 ? "Keine Einträge" : Field.ArrayCount == 1 ? "1 Eintrag" : $"{Field.ArrayCount} Einträge";
+
+    // ---------------------------------------------------------------- Auswahl
+
+    public System.Collections.ObjectModel.ObservableCollection<OptionItemViewModel> OptionItems { get; } = [];
+
+    private OptionItemViewModel? _selectedOptionItem;
+    /// <summary>Gewählter Eintrag. Setzen durch den User speichert sofort.</summary>
+    public OptionItemViewModel? SelectedOptionItem
+    {
+        get => _selectedOptionItem;
+        set
+        {
+            if (value == null || ReferenceEquals(value, _selectedOptionItem)) return;
+            if (value.Option == null || !CanEdit) { OnPropertyChanged(); return; } // ⚠-Eintrag ist nicht wählbar
+            _selectedOptionItem = value;
+            OnPropertyChanged();
+            Commit(value.Option.Value.DeepClone());
+            LoadOptions(); // ⚠-Eintrag verschwindet, sobald etwas Gültiges gewählt ist
+        }
+    }
+
+    public bool HasUnknownOption => IsOptions && OptionItems.Any(o => o.Option == null);
+    public string? OptionValueToolTip => _selectedOptionItem is { } s ? $"Wert in der Datei: {s.ValueText}" : null;
+
+    private void LoadOptions()
+    {
+        if (!IsOptions) return;
+        // noch nicht gespeichert (Retry läuft): den gewollten Wert zeigen
+        var current = _hasUnsaved ? _unsaved : Field.EffectiveValue;
+        var selected = Field.OptionFor(current);
+        OptionItems.Clear();
+        if (current is not null && selected is null)
+            OptionItems.Add(new OptionItemViewModel(null, $"⚠ {OptionText(current)} (unbekannt)", "Steht nicht in der Auswahl. Die App nimmt vermutlich ihren Standard.", OptionText(current)));
+        foreach (var o in Field.Options) OptionItems.Add(new OptionItemViewModel(o, o.Label, o.Description, o.ValueText));
+        _selectedOptionItem = selected != null ? OptionItems.First(i => i.Option == selected) : OptionItems.FirstOrDefault(i => i.Option == null);
+        OnPropertyChanged(nameof(SelectedOptionItem));
+        OnPropertyChanged(nameof(HasUnknownOption));
+        OnPropertyChanged(nameof(OptionValueToolTip));
+    }
+
+    private static string OptionText(JsonNode n) =>
+        n is JsonValue v && v.TryGetValue<string>(out var s) ? s : n.ToJsonString();
 
     // ---------------------------------------------------------------- Liste
 
@@ -255,6 +300,7 @@ public sealed class FieldViewModel : ObservableObject
         _error = null;
         CheckPath();
         LoadList();
+        LoadOptions();
         OnAllChanged();
     }
 
@@ -455,7 +501,17 @@ public sealed class FieldViewModel : ObservableObject
         || Key.Contains(search, StringComparison.OrdinalIgnoreCase)
         || (Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false)
         || SectionLabel.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-        || ListItems.Any(i => i.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase));
+        || ListItems.Any(i => i.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase))
+        || Field.Options.Any(o => o.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+                                  || o.ValueText.Contains(search, StringComparison.CurrentCultureIgnoreCase)
+                                  || (o.Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false));
+}
+
+/// <summary>Ein Eintrag im Dropdown. Option null = unbekannter Wert aus der Datei (nur Anzeige).</summary>
+public sealed record OptionItemViewModel(ConfigOption? Option, string Label, string? Description, string ValueText)
+{
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
+    public bool IsUnknown => Option == null;
 }
 
 /// <summary>Eine Zeile einer Liste mit ▲ ▼.</summary>

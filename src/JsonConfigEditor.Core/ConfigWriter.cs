@@ -16,6 +16,12 @@ public static class ConfigWriter
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field);
+        if (field.HasOptions)
+        {
+            // nur Werte aus der Auswahl, und immer in der Schreibweise des Descriptors ("Mic" → "mic")
+            value = field.OptionFor(value)?.Value.DeepClone()
+                    ?? throw new InvalidOperationException($"{field.Key}: {value?.ToJsonString() ?? "null"} steht nicht in der Auswahl ({string.Join(", ", field.Options.Select(o => o.ValueText))}).");
+        }
 
         var (root, before) = ReadUser(doc);
         var isDefault = field.HasDefault && JsonText.ValuesEqual(value, field.DefaultValue);

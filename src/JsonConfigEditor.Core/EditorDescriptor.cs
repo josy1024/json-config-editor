@@ -189,11 +189,13 @@ public sealed class FieldDescriptor
     public bool? WarnCloudFolder { get; set; }
     /// <summary>Nur bei Arrays: Umsortieren und Zeilentext.</summary>
     public ListDescriptor? List { get; set; }
+    /// <summary>Feste Auswahl: Kurzform ["a","b"] oder [{ "value", "label", "description" }].</summary>
+    public JsonArray? Options { get; set; }
 
-    /// <summary>Unbekannte oder für später reservierte Attribute (options, provider …).</summary>
+    /// <summary>Unbekannte oder für später reservierte Attribute (optionsFromGlob, provider …).</summary>
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
-    internal static readonly string[] Reserved = ["options", "optionsFromGlob", "provider"];
+    internal static readonly string[] Reserved = ["optionsFromGlob", "provider"];
 }
 
 public sealed class ListDescriptor

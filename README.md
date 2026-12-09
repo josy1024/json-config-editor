@@ -144,12 +144,13 @@ Liegt neben der `appsettings.json` der App und wird mit ihr ausgeliefert. Alles 
     "Recording:MaxMinutes": { "type": "number", "unit": "min", "min": 0, "zeroMeans": "unbegrenzt" },
     "Models:Backend": { "restartRequired": true },
     "Recording:FlushSeconds": { "advanced": true },
-    "Audio:PreferredDevices": { "list": { "itemLabel": "Name", "itemDetail": ["LastSeen"] } }
+    "Audio:PreferredDevices": { "list": { "itemLabel": "Name", "itemDetail": ["LastSeen"] } },
+    "Audio:Mode": { "options": [ { "value": "mic", "label": "Nur Mikrofon" }, { "value": "mix", "label": "Mikrofon + Lautsprecher" } ] }
   }
 }
 ```
 
-Feldattribute: `label`, `description`, `type` (`bool`, `int`, `number`, `string`, `path`), `readonly`, `hidden`, `advanced`, `min`, `max`, `unit`, `zeroMeans`, `emptyMeans`, `restartRequired`, `pathKind` (`file`, `folder`), `mustExist`, `expandEnv`, `relativeTo` (`base`), `warnCloudFolder`, bei Listen `list` mit `reorder` (Default `true`), `itemLabel` (Zeilentext), `itemDetail` (kleine Zusatzzeile). Abschnitt-Icons: `mic`, `folder`, `record`, `shield`, `model`, `waveform`, `quality`, `archive`, `tools`, `clock`, `globe`, `user` …
+Feldattribute: `label`, `description`, `type` (`bool`, `int`, `number`, `string`, `path`), `readonly`, `hidden`, `advanced`, `min`, `max`, `unit`, `zeroMeans`, `emptyMeans`, `restartRequired`, `pathKind` (`file`, `folder`), `mustExist`, `expandEnv`, `relativeTo` (`base`), `warnCloudFolder`, bei Listen `list` mit `reorder` (Default `true`), `itemLabel` (Zeilentext), `itemDetail` (kleine Zusatzzeile), `options` für eine feste Auswahl als Dropdown (`["mic","global","mix"]` oder `[{ "value": "mic", "label": "Nur Mikrofon", "description": "…" }]`). Abschnitt-Icons: `mic`, `folder`, `record`, `shield`, `model`, `waveform`, `quality`, `archive`, `tools`, `clock`, `globe`, `user` …
 
 Tipp: Zahlen ohne Punkt in der `appsettings.json` (z. B. `60`) erkennt der Editor als ganze Zahl. Ist in der App ein `double`, im Descriptor `"type": "number"` setzen.
 

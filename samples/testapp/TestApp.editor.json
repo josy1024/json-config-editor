@@ -11,6 +11,7 @@
     "General:Enabled",
     "Paths:OutputFolder",
     "Runtime:TimeoutSeconds",
+    "General:Mode",
     "Collections:Endpoints"
   ],
   "sections": {
@@ -141,9 +142,30 @@
     },
     "Runtime:RestartBehavior": {
       "label": "Restart behavior",
-      "description": "Changes to this setting require an application restart.",
+      "description": "Dropdown (options, object form) with a description per entry. Changes require an application restart.",
       "type": "string",
-      "restartRequired": true
+      "restartRequired": true,
+      "options": [
+        { "value": "on-change", "label": "When a value changes", "description": "Restart right after saving." },
+        { "value": "on-exit", "label": "On next start", "description": "Keep running, apply on the next start." },
+        { "value": "never", "label": "Never", "description": "Only for testing: the change is ignored until a manual restart." }
+      ]
+    },
+    "General:Mode": {
+      "label": "Mode",
+      "description": "Dropdown (options, short form): the value is also the label.",
+      "options": ["automatic", "manual", "off"]
+    },
+    "Runtime:LogLevel": {
+      "label": "Log level",
+      "description": "Dropdown with numbers: 0 to 3 are written as numbers, not text.",
+      "type": "int",
+      "options": [
+        { "value": 0, "label": "Errors only" },
+        { "value": 1, "label": "Warnings" },
+        { "value": 2, "label": "Info" },
+        { "value": 3, "label": "Debug" }
+      ]
     },
     "Runtime:MaxItems": {
       "label": "Maximum items",

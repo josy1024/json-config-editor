@@ -18,6 +18,7 @@
   "Runtime": {
     "TimeoutSeconds": 0,
     "RestartBehavior": "on-change",
+    "LogLevel": 2,
     "MaxItems": 25
   },
   "Collections": {

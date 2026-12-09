@@ -91,7 +91,7 @@ public static class FieldValidator
     }
 
     /// <summary>Gespeicherten Wert gegen Typ und Grenzen prüfen (für --validate). null = OK.</summary>
-    public static string? Check(ConfigField f, JsonNode? v)
+    public static string? Check(ConfigField f, JsonNode? v, bool checkOptions = true)
     {
         var kind = v?.GetValueKind();
         switch (f.Kind)
@@ -110,6 +110,8 @@ public static class FieldValidator
             var d = double.Parse(v!.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture);
             if (!InRange(f, d, CultureInfo.InvariantCulture, out var err)) return $"{f.Key}: {err}";
         }
+        if (checkOptions && f.HasOptions && v is not null && f.OptionFor(v) is null)
+            return $"{f.Key}: {Show(v)} steht nicht in der Auswahl ({string.Join(", ", f.Options.Select(o => o.ValueText))})";
         return null;
     }
 

@@ -82,6 +82,18 @@ public sealed class ConfigField
     /// <summary>Eigener Wert, der wirklich vom Default abweicht.</summary>
     public bool IsChanged => HasUser && !(HasDefault && JsonText.ValuesEqual(UserValue, DefaultValue));
 
+    /// <summary>Feste Auswahl aus dem Descriptor (options). Leer = freies Feld.</summary>
+    public List<ConfigOption> Options { get; set; } = [];
+    public bool HasOptions => Options.Count > 0;
+
+    /// <summary>Eintrag, der zum wirksamen Wert passt. Null = kein Wert oder unbekannter Wert.</summary>
+    public ConfigOption? SelectedOption => OptionFor(EffectiveValue);
+
+    /// <summary>Wert steht, passt aber zu keinem Eintrag der Auswahl.</summary>
+    public bool HasUnknownValue => HasOptions && EffectiveValue is not null && SelectedOption is null;
+
+    public ConfigOption? OptionFor(JsonNode? value) => value is null ? null : Options.FirstOrDefault(o => o.Matches(value));
+
     /// <summary>Liste: mit ▲ ▼ umsortierbar (Descriptor list.reorder, Default true).</summary>
     public bool ListReorder { get; set; } = true;
     /// <summary>Liste: Eigenschaft für den Zeilentext. Null = erste String-Eigenschaft.</summary>

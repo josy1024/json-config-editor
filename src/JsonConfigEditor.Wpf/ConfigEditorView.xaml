@@ -117,6 +117,24 @@
                                      AutomationProperties.Name="{Binding Label}"
                                      Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" />
 
+                            <!-- Auswahl (options): Label im Feld, im Dropdown Label + Beschreibung -->
+                            <ComboBox Width="210" ItemsSource="{Binding OptionItems}" SelectedItem="{Binding SelectedOptionItem, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEdit}" ToolTip="{Binding OptionValueToolTip}"
+                                      AutomationProperties.Name="{Binding Label}" TextSearch.TextPath="Label"
+                                      Visibility="{Binding IsOptions, Converter={StaticResource BoolToVis}}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:OptionItemViewModel}">
+                                        <StackPanel AutomationProperties.Name="{Binding Label}">
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" MaxWidth="320"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}"
+                                                       local:ComboHelper.OnlyInDropDown="True" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
                             <StackPanel Orientation="Horizontal" Visibility="{Binding IsArray, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="{Binding ArraySummary}" VerticalAlignment="Center" Margin="0,0,8,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -210,6 +228,12 @@
                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="12.5"
                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding HasUnknownOption, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="12" Margin="0,0,6,0"
+                                           Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
+                                           Text="Wert steht nicht in der Auswahl, die App nimmt vermutlich ihren Standard. Erst eine Auswahl ändert die Datei." />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding HasPathStatus, Converter={StaticResource BoolToVis}}">
                                 <Grid Margin="0,0,6,0" VerticalAlignment="Center">
