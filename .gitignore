@@ -424,3 +424,20 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Obsidian: ändert sich bei jedem Klick, erzeugt nur Konflikte
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/workspaces.json
+.obsidian/cache/
+
+# Papierkorb
+.trash/
+
+# OS-Müll
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Sync-Leichen, falls doch mal OneDrive dran war
+*.sync-conflict-*
