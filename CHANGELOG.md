@@ -2,7 +2,7 @@
 
 Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [GitHub Releases](https://github.com/josy1024/json-config-editor/releases).
 
-## Unveröffentlicht
+## v0.4.5 – 15.12.2026
 
 * Fix: Eine Adresse wie `https://…` galt als Pfad (wegen `/`) und wurde rot als "ungültige Zeichen im Pfad" markiert. Werte mit `schema://` sind jetzt ein normales Textfeld
 
