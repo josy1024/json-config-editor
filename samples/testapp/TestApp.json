@@ -2,6 +2,7 @@
   "General": {
     "Enabled": true,
     "DisplayName": "TestApp",
+    "UpdateUrl": "https://example.invalid/testapp/latest.zip",
     "RetryCount": 3,
     "ScaleFactor": 1.25,
     "Mode": "automatic",

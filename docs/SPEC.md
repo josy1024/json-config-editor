@@ -86,7 +86,7 @@ Typen:
 | Objekt | Abschnitt | Eintrag in der Navigation links |
 | Array | list | Liste mit einer Zeile pro Eintrag, ▲ ▼ zum Umsortieren, dazu "Im Texteditor öffnen" ([Listen sortieren](#listen-sortieren)) |
 
-Pfad-artig heißt: Key endet auf `Path`, `Dir`, `Directory`, `Folder` oder `File`, **oder** der Wert enthält `\`, `/`, `%VAR%` oder einen Laufwerksbuchstaben (`C:`).
+Pfad-artig heißt: Key endet auf `Path`, `Dir`, `Directory`, `Folder` oder `File`, **oder** der Wert enthält `\`, `/`, `%VAR%` oder einen Laufwerksbuchstaben (`C:`). Ausnahme: Werte mit Schema (`https://…`, `ftp://…`, `file://…`) sind Adressen und bleiben ein Textfeld. Wer dafür doch die Pfadprüfung will, setzt im Descriptor `"type": "path"`.
 
 Sonderfälle:
 

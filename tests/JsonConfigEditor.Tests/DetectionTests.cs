@@ -66,6 +66,10 @@ public class DetectionTests
     [InlineData("X:Name", "ggml-base-q5_1.bin", false)]
     [InlineData("X:Name", "opus", false)]
     [InlineData("X:ProfileName", "opus", false)]
+    [InlineData("Llm:ModelUrl", "https://huggingface.co/x/y.gguf", false)]
+    [InlineData("X:DownloadFile", "http://example.invalid/a/b", false)]
+    [InlineData("X:Share", @"\\server\share", true)]
+    [InlineData("X:Name", "file:///C:/temp", false)]
     public void Pfaderkennung(string key, string value, bool isPath) =>
         Assert.Equal(isPath, ConfigDocument.LooksLikePath(key, value));
 

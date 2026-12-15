@@ -53,6 +53,10 @@
       "description": "Boolean field rendered as a toggle.",
       "type": "bool"
     },
+    "General:UpdateUrl": {
+      "label": "Update address",
+      "description": "A web address stays a text field, even though it contains slashes."
+    },
     "General:DisplayName": {
       "label": "Display name",
       "description": "Editable text field.",

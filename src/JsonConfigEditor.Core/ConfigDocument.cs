@@ -438,10 +438,14 @@ public sealed partial class ConfigDocument
     }
 
     internal static bool LooksLikePath(string key, string value) =>
-        LooksLikePathKey(key)
+        !Url().IsMatch(value) // https://…, ftp://… sind Adressen, keine Pfade
+        && (LooksLikePathKey(key)
         || value.Contains('\\') || value.Contains('/')
         || EnvVar().IsMatch(value)
-        || DriveLetter().IsMatch(value);
+        || DriveLetter().IsMatch(value));
+
+    [GeneratedRegex(@"^\s*[A-Za-z][A-Za-z0-9+.-]+://")]
+    private static partial Regex Url();
 
     [GeneratedRegex("(Path|Dir|Directory|Folder|File)$", RegexOptions.IgnoreCase)]
     private static partial Regex PathKeySuffix();

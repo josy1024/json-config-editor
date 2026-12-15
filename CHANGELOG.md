@@ -2,6 +2,10 @@
 
 Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [GitHub Releases](https://github.com/josy1024/json-config-editor/releases).
 
+## Unveröffentlicht
+
+* Fix: Eine Adresse wie `https://…` galt als Pfad (wegen `/`) und wurde rot als "ungültige Zeichen im Pfad" markiert. Werte mit `schema://` sind jetzt ein normales Textfeld
+
 ## v0.4.4 – 09.12.2026
 
 * Neu: Auswahl als Dropdown mit `options` im Descriptor, Kurzform `["mic","global","mix"]` oder mit `label` und `description` pro Eintrag. Auswahl speichert sofort, Standard wählen entfernt den Key. Groß-/Kleinschreibung zählt nicht, geschrieben wird die Schreibweise aus dem Descriptor. Ein unbekannter Wert in der Datei erscheint als "⚠ … (unbekannt)" und wird nicht still überschrieben. `--validate` meldet einen Default außerhalb der Auswahl als Fehler, einen unbekannten User-Wert als Hinweis. Die Suche findet auch die Anzeigetexte der Auswahl
