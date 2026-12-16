@@ -2,6 +2,17 @@
 
 Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [GitHub Releases](https://github.com/josy1024/json-config-editor/releases).
 
+## Unveröffentlicht
+
+Robuster bei halb kaputten Dateien.
+
+* Fix: `null` bei Text- und Pfadfeldern galt bei `--validate` als Fehler ("Text erwartet, steht null")
+* Fix: JSON-Fehler nennen Zeile und Position ab 1 wie jeder Texteditor ("Zeile 3, Position 12"), statt `LineNumber: 2 | BytePositionInLine: 11`
+* Neu: Ersetzt die User- oder Machine-Datei einen Abschnitt durch einen einzelnen Wert (`{ "Audio": 5 }`) oder umgekehrt, kommt ein Hinweis; `--validate` meldet es als Fehler
+* Neu: `"Locked"` in der Machine-Datei, das kein Objekt ist, wird nicht mehr still ignoriert, sondern gemeldet (die IT-Sperren greifen dann nicht)
+* Neu: Eine leere Basisdatei gibt einen Hinweis statt einer leeren Seite ohne Erklärung
+* Barrierefreiheit: Screenreader lesen in der Abschnittsliste nur den Namen ("Audio") statt `NavItem { Label = Audio, … }`
+
 ## v0.4.5 – 15.12.2026
 
 * Fix: Eine Adresse wie `https://…` galt als Pfad (wegen `/`) und wurde rot als "ungültige Zeichen im Pfad" markiert. Werte mit `schema://` sind jetzt ein normales Textfeld

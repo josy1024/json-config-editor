@@ -102,7 +102,8 @@ public static class FieldValidator
                 return $"{f.Key}: ganze Zahl erwartet, steht {Show(v)}";
             case FieldKind.Number when kind != JsonValueKind.Number:
                 return $"{f.Key}: Zahl erwartet, steht {Show(v)}";
-            case FieldKind.String or FieldKind.Path when kind is not (JsonValueKind.String or JsonValueKind.Null):
+            // JSON null kommt als C#-null-Knoten an (kind == null): bei Text/Pfad erlaubt
+            case FieldKind.String or FieldKind.Path when kind is not (null or JsonValueKind.String or JsonValueKind.Null):
                 return $"{f.Key}: Text erwartet, steht {Show(v)}";
         }
         if (f.Kind is FieldKind.Int or FieldKind.Number && kind == JsonValueKind.Number)

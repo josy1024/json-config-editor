@@ -35,7 +35,7 @@ public static class JsonText
         }
         catch (JsonException ex)
         {
-            throw new ConfigEditorException($"{what} ist kein gültiges JSON: {ex.Message}", ExitCodes.BrokenFile, ex);
+            throw new ConfigEditorException($"{what} ist kein gültiges JSON {Describe(ex)}", ExitCodes.BrokenFile, ex);
         }
         catch (ArgumentException ex)
         {
@@ -46,6 +46,21 @@ public static class JsonText
             throw new ConfigEditorException($"{what} ist ungültig: {ex.Message}", ExitCodes.BrokenFile, ex);
         }
         return node as JsonObject ?? throw new ConfigEditorException($"{what} ist kein JSON-Objekt", ExitCodes.BrokenFile);
+    }
+
+    /// <summary>
+    /// JsonException lesbar machen: "(Zeile 3, Position 12): …". System.Text.Json zählt Zeile und Position ab 0,
+    /// Editoren ab 1. Der technische Zusatz "LineNumber: … | BytePositionInLine: …" fällt weg.
+    /// </summary>
+    public static string Describe(JsonException ex)
+    {
+        var msg = ex.Message;
+        var cut = msg.IndexOf(" LineNumber:", StringComparison.Ordinal);
+        if (cut < 0) cut = msg.IndexOf(" Path:", StringComparison.Ordinal);
+        if (cut >= 0) msg = msg[..cut].TrimEnd();
+        if (ex.LineNumber is not { } line) return ": " + msg;
+        var where = ex.BytePositionInLine is { } pos ? $"Zeile {line + 1}, Position {pos + 1}" : $"Zeile {line + 1}";
+        return $"({where}): {msg}";
     }
 
     private static void Touch(JsonNode? node)

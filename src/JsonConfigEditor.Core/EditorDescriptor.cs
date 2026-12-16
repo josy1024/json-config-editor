@@ -79,7 +79,7 @@ public sealed class EditorDescriptor
         catch (ConfigEditorException) { throw; }
         catch (JsonException ex)
         {
-            throw new ConfigEditorException($"{what} ist kein gültiges JSON: {ex.Message}", ExitCodes.BrokenFile, ex);
+            throw new ConfigEditorException($"{what} ist kein gültiges JSON {JsonText.Describe(ex)}", ExitCodes.BrokenFile, ex);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

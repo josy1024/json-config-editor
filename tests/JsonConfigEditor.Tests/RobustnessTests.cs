@@ -141,4 +141,66 @@ public class RobustnessTests
             Log.Enabled = oldEnabled;
         }
     }
+    [Fact]
+    public void Json_error_names_line_and_position_counted_from_one()
+    {
+        using var t = new TempDir().WithBase("{\n  \"A\": 1\n  \"B\": 2\n}");
+        var ex = Assert.Throws<ConfigEditorException>(() => t.Load());
+        Assert.Contains("Zeile 3, Position 3", ex.Message);
+        Assert.DoesNotContain("LineNumber", ex.Message);
+        Assert.Equal(ExitCodes.BrokenFile, ex.ExitCode);
+    }
+
+    [Fact]
+    public void Broken_user_file_on_one_line_reports_line_one()
+    {
+        using var t = new TempDir().WithBase("""{ "A": { "B": 1 } }""").WithUser("""{ "A": { "B": 2 """);
+        var doc = t.Load();
+        Assert.Contains("Zeile 1,", doc.UserFileError);
+    }
+
+    [Fact]
+    public void User_value_replacing_a_section_is_reported()
+    {
+        using var t = new TempDir().WithBase("""{ "Audio": { "Rate": 44100 }, "Name": "x" }""")
+            .WithUser("""{ "Audio": 5, "Name": { "Sub": 1 }, "_jsonConfigEditor": { "favorites": [] } }""");
+        var r = ConfigValidation.Run(t.Options);
+        Assert.Equal(ExitCodes.ValidationFailed, r.ExitCode);
+        Assert.Contains(r.Problems, p => p.Contains("User-Datei: Audio") && p.Contains("Abschnitt erwartet"));
+        Assert.Contains(r.Problems, p => p.Contains("User-Datei: Name") && p.Contains("einzelner Wert"));
+    }
+
+    [Fact]
+    public void Matching_shapes_give_no_shape_warning()
+    {
+        using var t = new TempDir().WithBase("""{ "Audio": { "Rate": 44100 } }""").WithUser("""{ "Audio": { "Rate": 48000, "Neu": 1 } }""");
+        Assert.Equal(ExitCodes.Ok, ConfigValidation.Run(t.Options).ExitCode);
+    }
+
+    [Fact]
+    public void Locked_that_is_not_an_object_is_reported()
+    {
+        using var t = new TempDir().WithBase("""{ "A": { "B": 1 } }""").WithMachine("""{ "Locked": "ja" }""");
+        var doc = t.Load();
+        Assert.Contains(doc.Warnings, w => w.Contains("Locked") && w.Contains("ignoriert"));
+        Assert.False(doc.Fields.Single(f => f.Key == "A:B").IsLocked);
+    }
+
+    [Fact]
+    public void Machine_lock_changing_a_section_shape_is_reported()
+    {
+        using var t = new TempDir().WithBase("""{ "A": { "B": 1 } }""").WithMachine("""{ "Locked": { "A": false } }""");
+        Assert.Contains(t.Load().Warnings, w => w.Contains("Machine-Datei (Locked): A"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   \n ")]
+    public void Empty_base_file_gives_a_warning(string text)
+    {
+        using var t = new TempDir().WithBase(text);
+        var doc = t.Load();
+        Assert.Contains(doc.Warnings, w => w.Contains("ist leer"));
+        Assert.Equal(ExitCodes.ValidationFailed, ConfigValidation.Run(t.Options).ExitCode);
+    }
 }

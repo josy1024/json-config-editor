@@ -90,7 +90,11 @@ public sealed class ChipViewModel(string label, int count, SectionViewModel? sec
 }
 
 /// <summary>Nav-Eintrag links für einen Abschnitt.</summary>
-public sealed record NavItem(string Label, string Glyph, object Target);
+public sealed record NavItem(string Label, string Glyph, object Target)
+{
+    /// <summary>Screenreader (UI Automation) lesen den Namen eines Listeneintrags aus ToString: nur das Label.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>Ganzer Editor: Dokument, Filter, Banner, Dateiüberwachung.</summary>
 public sealed class EditorViewModel : ObservableObject, IDisposable

@@ -84,6 +84,8 @@ public sealed partial class ConfigDocument
         var notes = new List<string>();
         var baseText = ReadText(Paths.BaseFile, "Basisdatei", notes);
         var baseObj = JsonText.ParseObject(baseText, $"Basisdatei {Paths.BaseFile}");
+        if (string.IsNullOrWhiteSpace(baseText))
+            notes.Add($"Basisdatei {Paths.BaseFile} ist leer: es gibt keine Einstellungen zum Anzeigen.");
         var comments = CommentScanner.Scan(baseText);
 
         var machine = new Layer();
@@ -95,7 +97,11 @@ public sealed partial class ConfigDocument
             {
                 var m = JsonText.ParseObject(ReadText(Paths.MachineFile, "Machine-Datei", notes), $"Machine-Datei {Paths.MachineFile}");
                 if (m["Locked"] is JsonObject l) Flatten(l, "", locked);
+                else if (m.ContainsKey("Locked"))
+                    notes.Add("Machine-Datei: \"Locked\" muss ein Objekt sein (dieselbe Struktur wie die appsettings.json), die IT-Sperren werden ignoriert.");
                 Flatten(m, "", machine, skipTopLevel: "Locked");
+                FindShapeConflicts(baseObj, m, "", "Machine-Datei", notes, skipTopLevel: "Locked");
+                if (m["Locked"] is JsonObject l2) FindShapeConflicts(baseObj, l2, "", "Machine-Datei (Locked)", notes);
             }
             catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
             {
@@ -112,6 +118,7 @@ public sealed partial class ConfigDocument
                 var userRoot = JsonText.ParseObject(ReadText(Paths.UserFile, "User-Datei", notes), $"User-Datei {Paths.UserFile}");
                 ReadUserFavorites(userRoot, user);
                 Flatten(userRoot, "", user);
+                FindShapeConflicts(baseObj, userRoot, "", "User-Datei", notes);
             }
             catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
             {
@@ -479,6 +486,40 @@ public sealed partial class ConfigDocument
     }
 
     // ---------------------------------------------------------------- Helfer
+
+    /// <summary>
+    /// Meldet, wo eine obere Ebene die Form der Basis ändert: ein Abschnitt wird zu einem einzelnen Wert
+    /// (<c>{ "Audio": 5 }</c>) oder ein Wert zu einem Abschnitt. IConfiguration mischt das still, die App liest dann Unsinn.
+    /// </summary>
+    private static void FindShapeConflicts(JsonObject lower, JsonObject upper, string prefix, string what, List<string> notes, string? skipTopLevel = null)
+    {
+        foreach (var (name, value) in upper)
+        {
+            if (name.StartsWith('_')) continue;
+            if (prefix.Length == 0 && skipTopLevel != null && string.Equals(name, skipTopLevel, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!lower.TryGetPropertyValue(name, out var below) || below is null) continue;
+            var key = prefix.Length == 0 ? name : prefix + ":" + name;
+            switch (below, value)
+            {
+                case (JsonObject lo, JsonObject uo):
+                    FindShapeConflicts(lo, uo, key, what, notes);
+                    break;
+                case (JsonObject, _):
+                    notes.Add($"{what}: {key} ist in der Basis ein Abschnitt, steht hier {Shape(value)}. Abschnitt erwartet.");
+                    break;
+                case (JsonValue, JsonObject):
+                    notes.Add($"{what}: {key} ist in der Basis ein einzelner Wert, steht hier ein Abschnitt.");
+                    break;
+            }
+        }
+    }
+
+    private static string Shape(JsonNode? v) => v switch
+    {
+        null => "null",
+        JsonArray => "eine Liste",
+        _ => v.ToJsonString(),
+    };
 
     private static void Flatten(JsonObject obj, string prefix, Layer layer, string? skipTopLevel = null)
     {

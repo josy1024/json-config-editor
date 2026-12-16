@@ -241,7 +241,7 @@ public sealed class AppCatalog
         ListDto? dto;
         try { dto = JsonSerializer.Deserialize<ListDto>(SafeFile.ReadText(file, "App-Liste"), JsonOptions); }
         catch (ConfigEditorException ex) { warnings.Add(ex.Message); return; }
-        catch (JsonException ex) { warnings.Add($"App-Liste {file} ist kein gültiges JSON: {ex.Message}"); return; }
+        catch (JsonException ex) { warnings.Add($"App-Liste {file} ist kein gültiges JSON {JsonText.Describe(ex)}"); return; }
 
         var dir = Path.GetDirectoryName(file);
         var n = 0;

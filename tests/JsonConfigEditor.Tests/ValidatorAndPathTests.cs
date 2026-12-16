@@ -36,6 +36,15 @@ public class ValidatorAndPathTests
         Assert.Equal(json, v!.ToJsonString());
     }
 
+    [Theory]
+    [InlineData(FieldKind.String)]
+    [InlineData(FieldKind.Path)]
+    public void Null_ist_bei_Text_und_Pfad_erlaubt(FieldKind kind)
+    {
+        Assert.Null(FieldValidator.Check(Field(kind), System.Text.Json.Nodes.JsonNode.Parse("null")));
+        Assert.NotNull(FieldValidator.Check(Field(kind), System.Text.Json.Nodes.JsonNode.Parse("5")));
+    }
+
     [Fact]
     public void Number_Unsinn_wird_abgelehnt()
     {
