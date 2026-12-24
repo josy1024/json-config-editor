@@ -43,6 +43,10 @@
       "eu-central"
     ]
   },
+  "Experimental": {
+    "BufferSize": 512,
+    "Trace": false
+  },
   "Internal": {
     "DiagnosticsEnabled": true
   }

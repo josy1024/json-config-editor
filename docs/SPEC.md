@@ -342,7 +342,7 @@ Bedienelemente:
 Hauptweg: **ein Parameter = Pfad zum Descriptor**. Alles andere steht drin.
 
 ```
-JsonConfigEditor.exe "C:\Program Files\PraxisRecorder\appsettings.editor.json" [--section Live] [--owner-pid 1234]
+JsonConfigEditor.exe "C:\Program Files\PraxisRecorder\appsettings.editor.json" [--section Live] [--search "Modell"] [--owner-pid 1234]
 ```
 
 Ohne Descriptor, nur Auto-Erkennung (für beliebige Apps):
@@ -360,6 +360,7 @@ JsonConfigEditor.exe --base <appsettings.json> [--user <pfad>] [--machine <pfad>
 | `--machine` | Machine-Datei (überschreibt Descriptor) |
 | `--app <Name>` | leitet Default-Pfade ab: `%APPDATA%\<Name>\appsettings.local.json`, `%ProgramData%\<Name>\appsettings.json` |
 | `--section <Name>` | öffnet direkt bei diesem Abschnitt |
+| `--search <Text>` | öffnet mit diesem Suchtext und hebt das gemeinte Feld hervor ([Sprung zu einem Feld](#sprung-zu-einem-feld---search)) |
 | `--owner-pid <pid>` | Editor schließt sich, wenn dieser Prozess endet |
 | `--readonly` | alles nur anzeigen |
 | `--validate` | ohne UI: Descriptor + Dateien prüfen, Fehler auf stdout |
@@ -367,8 +368,25 @@ JsonConfigEditor.exe --base <appsettings.json> [--user <pfad>] [--machine <pfad>
 | `--pick` | immer die Startseite zeigen |
 | `--list` | bekannte Apps auf stdout (Name, Quelle, Pfad, Problem) |
 
-* **Single-Instance pro User-Datei**: zweiter Aufruf mit derselben User-Datei holt das vorhandene Fenster nach vorne (Named Mutex + Named Pipe für "aktivieren"), wechselt ggf. zu `--section`.
+* **Single-Instance pro User-Datei**: zweiter Aufruf mit derselben User-Datei holt das vorhandene Fenster nach vorne (Named Mutex + Named Pipe für "aktivieren"), wechselt ggf. zu `--section` und sucht `--search`.
 * Exit-Codes: `0` OK, `1` unerwarteter Fehler (Details im Log), `2` Datei kaputt, `3` Parameterfehler, `4` Validierung fehlgeschlagen.
+
+### Sprung zu einem Feld (`--search`)
+
+Ab 0.5.0, Anleitung mit Code: [EINBINDEN.md](EINBINDEN.md). Für Apps, die aus einer eigenen Suche oder Befehlspalette direkt zu einer Einstellung springen:
+
+```
+JsonConfigEditor.exe "<descriptor>" --section Audio --search "Latency" --owner-pid 1234
+```
+
+* Die App übergibt das **Label des Felds aus dem Descriptor** (oder den Key), nicht das getippte Wort. Beginnt der Text mit `--`, die Form `--search=<Text>` nehmen.
+* Der Text steht sichtbar im Suchfeld, die Liste ist gefiltert. Der Fokus bleibt im Suchfeld: Esc löscht die Suche, kein Tastendruck ändert aus Versehen einen Wert.
+* Gemeintes Feld: Label oder Key genau gleich (Groß/Klein egal), bei gleichem Namen in mehreren Abschnitten der aus `--section`. Sonst der einzige Treffer. Der Editor scrollt hin und zeigt ein paar Sekunden einen Rahmen. Ist nicht klar, welches gemeint ist, gibt es keinen Rahmen.
+* "Geändert", "Favoriten" und der Abschnitts-Chip gehen auf "Alle" zurück, sonst wäre der Treffer versteckt.
+* Ist das gemeinte Feld erweitert, oder gibt es nur erweiterte Treffer, geht "Erweitert anzeigen" an. Das gilt nur für dieses Fenster und wird nicht gespeichert.
+* Ohne Treffer bleibt der Text stehen, die Anzeige sagt "0 Treffer".
+* `--section` allein: Verstecken Suche oder Filter den Abschnitt, werden sie zurückgesetzt. Hat er nur erweiterte Felder, geht "Erweitert anzeigen" an.
+* Bis 0.4.6 bricht der Editor bei `--search` mit Exit-Code 3 ab. Die App prüft vorher die Dateiversion der EXE und nimmt bei älteren nur `--section`.
 
 ### 8a. Ohne Parameter (Doppelklick): Auto-Öffnen und Startseite
 
@@ -408,7 +426,7 @@ Format `apps.json` (Kommentare erlaubt, `%VARS%`, relative Pfade gelten ab dem O
 * **JSON**: doppelte Keys, die sich nur in Groß-/Kleinschreibung unterscheiden, gelten als kaputte Datei (IConfiguration würde einen stillschweigend gewinnen lassen).
 * **Kodierung**: BOM wird beachtet (UTF-8, UTF-16). Ohne BOM streng UTF-8, bei ungültigen Bytes Windows-1252 mit Hinweis. Die User-Datei wird dann beim nächsten Speichern UTF-8; Basis- oder Machine-Datei in ANSI ergibt einen Hinweis (die App liest sie als UTF-8).
 * **Nicht beschreibbar**: beim Öffnen wird geprüft, ob die User-Datei geschrieben werden kann (Ordner anlegbar, Datei nicht schreibgeschützt, Probe-Datei im Ordner). Wenn nicht: Editor öffnet **nur zur Ansicht** mit Banner und Grund, alle Felder gesperrt. `--validate` prüft das nicht (legt nichts an).
-* **Zweiter Aufruf**: schickt dem offenen Editor per Named Pipe den Abschnitt und wartet auf "ok" (Fenster wirklich nach vorne geholt). Keine Antwort in 3 s (Editor hängt) → Meldung "reagiert nicht", Exit 1. Fehler beim Nach-vorne-Holen beenden das Zuhören nicht. Ältere Editoren (≤ 0.3, Pipe nur in eine Richtung) werden wie früher nur benachrichtigt.
+* **Zweiter Aufruf**: schickt dem offenen Editor per Named Pipe den Abschnitt (mit `--search`: Tab am Zeilenende, Suchtext in der zweiten Zeile) und wartet auf "ok" (Fenster wirklich nach vorne geholt). Keine Antwort in 3 s (Editor hängt) → Meldung "reagiert nicht", Exit 1. Fehler beim Nach-vorne-Holen beenden das Zuhören nicht. Ältere Editoren (≤ 0.3, Pipe nur in eine Richtung) werden wie früher nur benachrichtigt. Editoren bis 0.4.6 lesen nur die erste Zeile und springen zum Abschnitt.
 * **Eigene Metadaten**: `_jsonConfigEditor` in der User-Datei, das kein Objekt ist, wird beim Lesen mit Hinweis ignoriert und beim nächsten Speichern der Favoriten ersetzt.
 * **Unerwartete Fehler**: im Fenster → Meldung mit Pfad zum Log, Fenster bleibt offen (gespeichert wird atomar, nichts ist halb). Außerhalb → Meldung (bzw. stderr), Exit 1.
 * **Log**: `%LOCALAPPDATA%\JsonConfigEditor\logs\editor-yyyyMMdd.log`, 7 Tage. Start, geöffnete Dateien, Lade- und Schreibfehler (Key + Grund, **keine Werte**), Abstürze mit Stacktrace. Nur die EXE loggt, eine App mit eingebetteter DLL nicht (`Log.Enabled`).
@@ -422,6 +440,7 @@ var opts = new ConfigEditorOptions
 {
     DescriptorPath = Path.Combine(AppContext.BaseDirectory, "appsettings.editor.json"),
     InitialSection = "Live",
+    InitialSearch = "Modell",            // optional, wie --search
 };
 ConfigEditorWindow.Show(opts, owner);        // oder ShowDialog
 var view = new ConfigEditorView(opts);       // zum Einbetten in ein eigenes Fenster

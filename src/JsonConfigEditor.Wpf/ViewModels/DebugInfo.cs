@@ -36,6 +36,7 @@ internal static class DebugInfo
         if (o.MachinePath != null) Line("--machine", o.MachinePath);
         if (o.AppName != null) Line("--app", o.AppName);
         if (o.InitialSection != null) Line("--section", o.InitialSection);
+        if (o.InitialSearch != null) Line("--search", o.InitialSearch);
         if (o.ReadOnly) Line("--readonly", "ja");
         Line("Arbeitsordner", SafeCurrentDirectory());
         sb.AppendLine();

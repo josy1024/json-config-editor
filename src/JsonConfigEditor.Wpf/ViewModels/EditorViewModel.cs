@@ -103,6 +103,8 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     private readonly HashSet<string> _savedKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _reloadTimer;
     private readonly DispatcherTimer _infoTimer;
+    private readonly DispatcherTimer _jumpTimer;
+    private FieldViewModel? _jumpTarget;
     private FileSystemWatcher? _watcher;
     private string? _lastWritten;
     private string _search = "";
@@ -120,6 +122,8 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         _reloadTimer.Tick += (_, _) => { _reloadTimer.Stop(); ReloadFromDisk(); };
         _infoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         _infoTimer.Tick += (_, _) => { _infoTimer.Stop(); InfoMessage = null; };
+        _jumpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _jumpTimer.Tick += (_, _) => Highlight(null);
 
         OpenUserFileCommand = new RelayCommand(OpenUserFile);
         OpenUserFolderCommand = new RelayCommand(OpenUserFolder);
@@ -350,6 +354,57 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     public SectionViewModel? FindSection(string? name) =>
         name == null ? null : Sections.FirstOrDefault(s =>
             string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(s.Label, name, StringComparison.OrdinalIgnoreCase));
+
+    // ---------------------------------------------------------------- Sprung von außen (--section, --search)
+
+    /// <summary>
+    /// Suchtext setzen und alles aus dem Weg räumen, was Treffer verstecken würde. Ändert keine Werte.
+    /// Gibt das gemeinte Feld zurück, null wenn es keins oder mehrere gibt.
+    /// </summary>
+    public FieldViewModel? JumpToSearch(string search, string? section)
+    {
+        if (HasLoadError) return null;
+        search = search.Trim();
+        ResetFilters();
+        SearchText = search;
+
+        var hits = _all.Where(f => (!f.Field.Hidden || f.IsFavorite) && f.Matches(search)).ToList();
+        var fields = hits.Select(f => f.Field).ToList();
+        var target = FieldJump.Pick(fields, search, FindSection(section)?.Name);
+        if (FieldJump.NeedsAdvanced(fields, target)) ShowAdvanced = true;
+
+        var vm = hits.FirstOrDefault(f => f.Field == target);
+        Highlight(vm);
+        return vm;
+    }
+
+    /// <summary>Abschnitt sichtbar machen: Suche und Filter weg, wenn sie ihn verstecken, "Erweitert" an, wenn er nur solche Felder hat.</summary>
+    public SectionViewModel? RevealSection(string? name)
+    {
+        var section = FindSection(name);
+        if (section == null || section.HasVisibleFields) return section;
+        ResetFilters();
+        SearchText = "";
+        if (!section.HasVisibleFields) ShowAdvanced = true;
+        return section;
+    }
+
+    /// <summary>Zurück auf "Alle": Geändert, Favoriten und Abschnitts-Chip.</summary>
+    private void ResetFilters()
+    {
+        ShowAll = true;
+        if (Chips.Count > 0) Chips[0].IsSelected = true;
+    }
+
+    private void Highlight(FieldViewModel? field)
+    {
+        _jumpTimer.Stop();
+        if (_jumpTarget != null) _jumpTarget.IsJumpTarget = false;
+        _jumpTarget = field;
+        if (field == null) return;
+        field.IsJumpTarget = true;
+        _jumpTimer.Start();
+    }
 
     internal string SectionLabel(string name) => Document?.FindSection(name)?.Label ?? name;
 
@@ -678,6 +733,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         _watcher = null;
         _reloadTimer.Stop();
         _infoTimer.Stop();
+        _jumpTimer.Stop();
         _uiDispatcher = null;
     }
 }

@@ -43,6 +43,7 @@ JsonConfigEditor.exe --base "C:\Program Files\MeineApp\appsettings.json" --app M
 | `--base`, `--user`, `--machine` | Dateien direkt angeben (überschreibt Descriptor) |
 | `--app <Name>` | Default-Pfade unter `%APPDATA%` und `%ProgramData%` |
 | `--section <Name>` | bei diesem Abschnitt öffnen |
+| `--search <Text>` | mit diesem Suchtext öffnen und das Feld mit diesem Namen hervorheben, z. B. `--section Audio --search "Latency"` (ab 0.5.0) |
 | `--owner-pid <pid>` | schließt sich, wenn die aufrufende App endet |
 | `--readonly` | nur anzeigen |
 | `--validate` | ohne Fenster prüfen (CI, IT) |
@@ -155,6 +156,8 @@ Feldattribute: `label`, `description`, `type` (`bool`, `int`, `number`, `string`
 Tipp: Zahlen ohne Punkt in der `appsettings.json` (z. B. `60`) erkennt der Editor als ganze Zahl. Ist in der App ein `double`, im Descriptor `"type": "number"` setzen.
 
 ## In eigene App einbinden
+
+Schritt für Schritt, mit Sprung zu einem Feld, Versionsprüfung und sicherem Download: [docs/EINBINDEN.md](https://github.com/josy1024/json-config-editor/blob/main/docs/EINBINDEN.md).
 
 Als EXE (empfohlen, eigene App muss dafür nicht AGPL sein):
 

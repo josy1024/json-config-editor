@@ -39,9 +39,15 @@
       "icon": "list",
       "description": "Lists: reorder with ▲ ▼ or Alt+↑ ↓, add or remove entries in the text editor."
     },
+    "Experimental": {
+      "label": "Experimental",
+      "order": 5,
+      "icon": "tools",
+      "description": "Only advanced fields: --section Experimental or --search \"Buffer size\" switches them on."
+    },
     "Internal": {
       "label": "Internal",
-      "order": 5,
+      "order": 6,
       "icon": "tools",
       "description": "A hidden section for internal settings.",
       "hidden": true
@@ -143,6 +149,18 @@
       "max": 3600,
       "unit": "seconds",
       "zeroMeans": "disabled"
+    },
+    "Experimental:BufferSize": {
+      "label": "Buffer size",
+      "description": "Advanced field, found with --search \"Buffer size\".",
+      "type": "int",
+      "min": 64,
+      "advanced": true
+    },
+    "Experimental:Trace": {
+      "label": "Trace",
+      "description": "Writes extra details, needs a larger buffer size.",
+      "advanced": true
     },
     "Runtime:RestartBehavior": {
       "label": "Restart behavior",

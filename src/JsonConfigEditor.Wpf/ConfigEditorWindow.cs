@@ -69,13 +69,13 @@ public sealed class ConfigEditorWindow : Window
         return w;
     }
 
-    /// <summary>Fenster nach vorne holen, auch wenn es minimiert ist.</summary>
-    public void Activate(string? section)
+    /// <summary>Fenster nach vorne holen, auch wenn es minimiert ist, und zu Abschnitt oder Suche springen.</summary>
+    public void Activate(string? section, string? search = null)
     {
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         Topmost = true;
         Topmost = false;
-        if (section != null) View.ShowSection(section);
+        View.JumpTo(section, search);
     }
 }

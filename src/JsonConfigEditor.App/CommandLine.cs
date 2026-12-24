@@ -18,7 +18,7 @@ public sealed class CommandLine
         json-config-editor – appsettings.json übersichtlich bearbeiten
 
         Hauptweg (alles steht im Descriptor der App):
-          JsonConfigEditor.exe "<pfad>\appsettings.editor.json" [--section <Name>] [--owner-pid <pid>]
+          JsonConfigEditor.exe "<pfad>\appsettings.editor.json" [--section <Name>] [--search <Text>] [--owner-pid <pid>]
 
         Ohne Descriptor (Auto-Erkennung):
           JsonConfigEditor.exe --base <appsettings.json> [--user <pfad>] [--machine <pfad>] [--app <Name>]
@@ -35,6 +35,7 @@ public sealed class CommandLine
           --machine <pfad>    Vorgaben der IT, Abschnitt "Locked" = gesperrt
           --app <Name>        Default-Pfade: %APPDATA%\<Name>\appsettings.local.json, %ProgramData%\<Name>\appsettings.json
           --section <Name>    direkt bei diesem Abschnitt öffnen
+          --search <Text>     mit diesem Suchtext öffnen, ein Feld mit genau diesem Namen wird hervorgehoben
           --owner-pid <pid>   Editor schließt sich, wenn dieser Prozess endet
           --readonly          nur anzeigen
           --descriptor <pfad> Descriptor ausdrücklich angeben
@@ -78,6 +79,10 @@ public sealed class CommandLine
                 case "--descriptor": c.Options.DescriptorPath = Value(); break;
                 case "--app": c.Options.AppName = Value(); break;
                 case "--section": c.Options.InitialSection = Value(); break;
+                case "--search":
+                    var text = Value();
+                    c.Options.InitialSearch = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+                    break;
                 case "--owner-pid":
                     var v = Value();
                     c.OwnerPid = int.TryParse(v, out var pid) && pid > 0

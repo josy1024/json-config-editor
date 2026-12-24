@@ -15,6 +15,10 @@
     <ProjectReference Include="..\..\src\JsonConfigEditor.Core\JsonConfigEditor.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Parameter ohne WPF testen: die Datei hängt nur an Core -->
+    <Compile Include="..\..\src\JsonConfigEditor.App\CommandLine.cs" Link="CommandLine.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Update="TestData\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

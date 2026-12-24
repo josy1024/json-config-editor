@@ -104,7 +104,7 @@ public static partial class Program
             catch (ArgumentException) { return ExitCodes.Ok; } // aufrufende App ist schon weg
         }
 
-        using var single = SingleInstance.TryAcquire(paths.UserFile, cmd.Options.InitialSection, out var otherProblem);
+        using var single = SingleInstance.TryAcquire(paths.UserFile, cmd.Options.InitialSection, cmd.Options.InitialSearch, out var otherProblem);
         if (single == null)
         {
             if (otherProblem != null)
@@ -133,7 +133,7 @@ public static partial class Program
         };
 
         // "ok" nur, wenn der UI-Thread das Fenster wirklich nach vorne holt; hängt er, erfährt das der zweite Aufruf
-        single.Listen(section => app.Dispatcher.BeginInvoke(() => window.Activate(section))
+        single.Listen((section, search) => app.Dispatcher.BeginInvoke(() => window.Activate(section, search))
             .Wait(SingleInstance.Timeout - TimeSpan.FromMilliseconds(500)) == System.Windows.Threading.DispatcherOperationStatus.Completed);
 
         if (owner != null)

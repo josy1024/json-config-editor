@@ -24,6 +24,9 @@ public sealed class ConfigEditorOptions
     /// <summary>Abschnitt, bei dem der Editor startet.</summary>
     public string? InitialSection { get; set; }
 
+    /// <summary>Suchtext beim Start, am besten das Label des Felds. Ein Feld mit genau diesem Namen wird hervorgehoben.</summary>
+    public string? InitialSearch { get; set; }
+
     /// <summary>Alles nur anzeigen.</summary>
     public bool ReadOnly { get; set; }
 }

@@ -57,6 +57,10 @@
                                 Margin="-14,-11,0,-11" Background="{DynamicResource TextFillColorTertiaryBrush}"
                                 Opacity="0.6" IsHitTestVisible="False"
                                 Visibility="{Binding IsAdvanced, Converter={StaticResource BoolToVis}}" />
+                        <!-- Per Suchparameter angesprungen: Rahmen für ein paar Sekunden -->
+                        <Border Grid.RowSpan="4" Grid.ColumnSpan="2" Margin="-14,-11" CornerRadius="5" BorderThickness="2"
+                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" IsHitTestVisible="False"
+                                Visibility="{Binding IsJumpTarget, Converter={StaticResource BoolToVis}}" />
 
                         <!-- Kopf: Label + Etiketten -->
                         <WrapPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">

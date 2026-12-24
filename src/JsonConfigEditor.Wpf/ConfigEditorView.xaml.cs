@@ -38,9 +38,49 @@ public partial class ConfigEditorView : UserControl, IDisposable
     /// <summary>Zum Abschnitt springen (Name oder Label).</summary>
     public void ShowSection(string? name)
     {
-        var section = ViewModel.FindSection(name);
+        var section = ViewModel.RevealSection(name);
         if (section == null) return;
         Nav.SelectedItem = ViewModel.NavItems.FirstOrDefault(n => n.Target == section);
+    }
+
+    /// <summary>
+    /// Sprung von außen: mit Suchtext filtern und das gemeinte Feld zeigen, sonst nur zum Abschnitt.
+    /// Der Fokus bleibt im Suchfeld: Esc löscht die Suche, und kein Tastendruck ändert aus Versehen einen Wert.
+    /// </summary>
+    public void JumpTo(string? section, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            if (section != null) ShowSection(section);
+            return;
+        }
+        var field = ViewModel.JumpToSearch(search, section);
+        Search.Focus();
+        Search.CaretIndex = Search.Text.Length;
+        UpdateLayout();
+        if (field != null && FindCard(field) is { } card) ScrollTo(card);
+        else if (ViewModel.FindSection(section) is { IsVisible: true } s
+                 && SectionList.ItemContainerGenerator.ContainerFromItem(s) is FrameworkElement el) ScrollTo(el);
+        else Scroller.ScrollToTop();
+    }
+
+    private FrameworkElement? FindCard(FieldViewModel field)
+    {
+        var section = ViewModel.Sections.FirstOrDefault(s => s.Fields.Contains(field));
+        return section != null && SectionList.ItemContainerGenerator.ContainerFromItem(section) is { } container
+            ? FindCard(container, field)
+            : null;
+    }
+
+    private static Border? FindCard(DependencyObject parent, FieldViewModel field)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is Border b && ReferenceEquals(b.DataContext, field)) return b;
+            if (FindCard(child, field) is { } found) return found;
+        }
+        return null;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -54,7 +94,9 @@ public partial class ConfigEditorView : UserControl, IDisposable
         if (!_scrolledInitially)
         {
             _scrolledInitially = true;
-            if (ViewModel.Options.InitialSection is { } s) Dispatcher.BeginInvoke(() => ShowSection(s), System.Windows.Threading.DispatcherPriority.Loaded);
+            var o = ViewModel.Options;
+            if (o.InitialSection != null || !string.IsNullOrWhiteSpace(o.InitialSearch))
+                Dispatcher.BeginInvoke(() => JumpTo(o.InitialSection, o.InitialSearch), System.Windows.Threading.DispatcherPriority.Loaded);
             else Search.Focus();
         }
     }

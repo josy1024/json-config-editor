@@ -49,6 +49,11 @@ public sealed class FieldViewModel : ObservableObject
     public string? Description => Field.Description;
     public bool HasDescription => !string.IsNullOrWhiteSpace(Field.Description);
     public string? Unit => Field.Unit;
+
+    private bool _isJumpTarget;
+    /// <summary>Gerade per --search angesprungen: die Karte bekommt kurz einen Rahmen.</summary>
+    public bool IsJumpTarget { get => _isJumpTarget; internal set => Set(ref _isJumpTarget, value); }
+
     public string SectionLabel => _owner.SectionLabel(Field.Section);
 
     public bool IsOptions => Field.HasOptions;
