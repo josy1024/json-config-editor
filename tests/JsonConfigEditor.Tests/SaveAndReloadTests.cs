@@ -127,16 +127,18 @@ public class SaveAndReloadTests
     }
 
     [Fact]
-    public async Task Beim_Schliessen_wird_auf_die_Datei_gewartet()
+    public void Beim_Schliessen_wird_auf_die_Datei_gewartet()
     {
         using var t = new TempDir().WithBase(Base).WithUser("{}");
         var edit = Edit(t.Load(), "Live:Model", quickRetries: 5);
         var hold = new FileStream(t.User, FileMode.Open, FileAccess.Read, FileShare.Read);
 
         edit.SetText("neu.bin");
-        var release = Task.Run(async () => { await Task.Delay(150); hold.Dispose(); });
+        // eigener Thread: der Threadpool ist auf der CI manchmal so voll, dass die Freigabe zu spät käme
+        var release = new Thread(() => { Thread.Sleep(150); hold.Dispose(); });
+        release.Start();
         Assert.Equal(SaveOutcome.Saved, edit.Flush(wait: true));
-        await release;
+        release.Join();
     }
 
     [Fact]
