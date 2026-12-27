@@ -225,4 +225,51 @@ public class SaveAndReloadTests
             Assert.NotNull(r.Error);
         }
     }
+
+    [Fact]
+    public void Neuladen_bringt_neue_Hinweise_und_nimmt_behobene_weg()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}");
+        var doc = t.Load();
+        Assert.Empty(doc.Warnings);
+
+        t.WithUser("""{ "_hinweis": "oben", "Live": 5, "Output": { "_hinweis": "beim Abschnitt" } }""");
+        doc.Reload();
+        Assert.Contains("Live", Assert.Single(doc.Warnings));
+        Assert.Equal("oben", doc.RootHint);
+        Assert.Equal("beim Abschnitt", doc.FindSection("Output")!.Hint);
+
+        t.WithUser("{}");
+        doc.Reload();
+        Assert.Empty(doc.Warnings);
+        Assert.Null(doc.RootHint);
+        Assert.Null(doc.FindSection("Output")!.Hint);
+    }
+
+    [Fact]
+    public void Neuladen_behaelt_Hinweise_zum_Descriptor_ohne_sie_zu_verdoppeln()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}")
+            .WithDescriptor("""{ "sections": { "Weg": {} }, "favorites": ["Gibts:Nicht"], "fields": { "Live:Model": { "type": "quatsch" }, "Neu:Feld": {} } }""");
+        var doc = t.Load();
+        var before = doc.Warnings.ToList();
+        Assert.Equal(4, before.Count);
+
+        doc.Reload();
+
+        Assert.Equal(before, doc.Warnings);
+    }
+
+    [Fact]
+    public void Neuladen_zeigt_genau_die_Hinweise_wie_neues_Oeffnen()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}").WithDescriptor("""{ "favorites": ["Live:Model"], "fields": { "Neu:Feld": {} } }""");
+        var doc = t.Load();
+        t.WithUser("""{ "Live": 5, "_jsonConfigEditor": { "favorites": ["Gibts:Nicht"] } }""");
+        t.WithMachine("{ kaputt");
+
+        doc.Reload();
+
+        Assert.Equal(t.Load().Warnings, doc.Warnings);
+    }
 }

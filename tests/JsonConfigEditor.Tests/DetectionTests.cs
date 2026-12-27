@@ -71,11 +71,11 @@ public class DetectionTests
     [InlineData("X:Share", @"\\server\share", true)]
     [InlineData("X:Name", "file:///C:/temp", false)]
     public void Pfaderkennung(string key, string value, bool isPath) =>
-        Assert.Equal(isPath, ConfigDocument.LooksLikePath(key, value));
+        Assert.Equal(isPath, FieldDetector.LooksLikePath(key, value));
 
     [Fact]
     public void Labels_aus_CamelCase() =>
-        Assert.Equal("Max Gap Fill Seconds", ConfigDocument.MakeLabel("Audio:MaxGapFillSeconds", "Audio"));
+        Assert.Equal("Max Gap Fill Seconds", FieldDetector.MakeLabel("Audio:MaxGapFillSeconds", "Audio"));
 
     [Fact]
     public void Metadaten_mit_Unterstrich_sind_keine_Felder_hinweis_wird_angezeigt()
