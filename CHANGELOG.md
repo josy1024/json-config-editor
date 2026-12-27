@@ -4,9 +4,13 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unreleased
 
+## v0.5.2 – 28.12.2026
+
+Das Fenster bleibt auch bei Klicks auf eine gesperrte Datei bedienbar, und Hinweise stimmen nach dem Neuladen.
+
 * Fix: Ändert sich die User-Datei von außen, während der Editor offen ist, zeigt er jetzt auch neue Hinweise und `_hinweis`-Texte, und behobene verschwinden. Bisher kamen sie erst beim nächsten Öffnen
 * Fix: Zurücksetzen, Liste sortieren, Favoriten und Neuladen halten das Fenster bei gesperrter User-Datei nicht mehr an. Der Editor versucht es bis zu 1,5 s lang selbst nochmal, erst danach kommt die Meldung
-* Entwicklung: `FieldViewModel` zerlegt in Karte, Pfad, Auswahl und Liste. Ein Test baut die Oberfläche auf und findet kaputte Bindungen
+* Entwicklung: `FieldViewModel` zerlegt in Karte, Pfad, Auswahl und Liste. Wer die DLL einbettet und direkt darauf zugreift: `ListItems` heißt jetzt `ListField.Items`, Pfad und Auswahl entsprechend `PathField` und `OptionField`. Ein Test baut die Oberfläche auf und findet kaputte Bindungen
 * Entwicklung: Ein einfaches Descriptor-Attribut braucht keine eigene Zeile zum Übertragen mehr, und Tests melden, was bei einem neuen noch fehlt
 * Entwicklung: `ConfigDocument` und `EditorViewModel` in kleinere Teile zerlegt, Bedienung unverändert. Die Filterregel steht jetzt an einer Stelle (`FieldFilter`)
 * Entwicklung: Editor und Karte haben eigene Tests ohne Fenster (`JsonConfigEditor.Wpf.Tests`)
