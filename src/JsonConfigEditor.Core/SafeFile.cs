@@ -22,7 +22,11 @@ public static class SafeFile
     /// und wurde als Windows-1252 gelesen (alter Editor, "ANSI" gespeichert). Sonst würde aus "Ä" ein "�",
     /// und das landete beim nächsten Speichern dauerhaft in der Datei.
     /// </summary>
-    public static string ReadText(string path, string what, out bool wasAnsi, int exitCode = ExitCodes.BrokenFile)
+    public static string ReadText(string path, string what, out bool wasAnsi, int exitCode = ExitCodes.BrokenFile) =>
+        ReadText(path, what, out wasAnsi, exitCode, attempts: 4);
+
+    /// <param name="attempts">1 = bei gesperrter Datei nicht warten.</param>
+    internal static string ReadText(string path, string what, out bool wasAnsi, int exitCode, int attempts)
     {
         wasAnsi = false;
         try
@@ -53,7 +57,7 @@ public static class SafeFile
                         throw new ConfigEditorException($"{what} {path} ist keine Textdatei.", exitCode);
                     return text;
                 }
-                catch (IOException) when (attempt < 4 && File.Exists(path))
+                catch (IOException) when (attempt < attempts && File.Exists(path))
                 {
                     Thread.Sleep(50 * attempt); // gerade gesperrt (Virenscanner, App schreibt)
                 }

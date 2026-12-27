@@ -699,7 +699,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     /// <summary>Offene Eingaben sofort speichern (Fenster schließt).</summary>
     public void FlushAll()
     {
-        foreach (var f in _all) f.FlushPending();
+        foreach (var f in _all) f.FlushPending(wait: true);
     }
 
     public void Dispose()
