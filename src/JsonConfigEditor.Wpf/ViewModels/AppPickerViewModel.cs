@@ -164,8 +164,7 @@ public sealed class AppPickerViewModel : ObservableObject
         try
         {
             var path = _catalog.EnsureUserList();
-            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-            catch (Exception) { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true }); }
+            TextFileOpener.Open(path);
             Error = null;
         }
         catch (Exception ex)
