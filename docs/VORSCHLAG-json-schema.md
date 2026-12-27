@@ -15,7 +15,7 @@ Das widerspricht [PRODUCT](PRODUCT.md) nicht: Der Editor bearbeitet weiterhin ke
 ## Vorschlag
 
 1. **Eine Datei im Repo:** `schema/appsettings.editor.schema.json`, Entwurf unten.
-2. **Der Editor erlaubt `"$schema"` im Descriptor.** Bis 0.5.1 meldet `--validate` dafür "unbekannte Einträge $schema" und endet mit Exit-Code 4. Das würde den Build einer App rot machen.
+2. **Der Editor erlaubt `"$schema"` im Descriptor.** Bis 0.5.2 meldet `--validate` dafür "unbekannte Einträge $schema" und endet mit Exit-Code 4. Das würde den Build einer App rot machen.
 3. **Apps verweisen auf die Version, die sie auch ausliefern.** So schlägt VS Code nichts vor, was der Editor der App noch nicht kennt:
 
 ```json

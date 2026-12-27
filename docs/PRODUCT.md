@@ -31,7 +31,7 @@ Einstellungen einer App ändern, ohne JSON anzufassen und ohne dass ein Update s
 
 Anwender vor IT: Als Nächstes kommt das Bearbeiten von Listen. Der Admin-Modus ist derzeit nicht so wichtig (josy1024, 27.12.2026). Reihenfolge in der [ROADMAP](../ROADMAP.md).
 
-## Stand (0.5.1)
+## Stand (0.5.2)
 
 | Was | Stand | Spec |
 |---|---|---|

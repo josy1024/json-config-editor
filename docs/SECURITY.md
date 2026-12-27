@@ -1,6 +1,6 @@
 # Sicherheit und Datenschutz
 
-Stand 27.12.2026, Version 0.5.1. Aus dem Code gelesen, kein Audit.
+Stand 28.12.2026, Version 0.5.2. Aus dem Code gelesen, kein Audit.
 
 ## Was geschützt wird
 
