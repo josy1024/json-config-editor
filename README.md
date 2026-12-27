@@ -125,6 +125,7 @@ Die Liste kommt aus `apps.json`-Dateien und den zuletzt geöffneten Apps:
 * Der Editor lädt nichts herunter, sendet nichts und braucht keine Admin-Rechte. Nur ein Klick auf die Versionszeile öffnet GitHub im Browser.
 * **Vor dem Kopieren aus F3 lesen:** Die Debug-Infos enthalten Pfade und den Inhalt der User-Datei (bis 8.000 Zeichen). Stehen dort Passwörter oder Tokens, landen sie im Ticket.
 * Einstellungen liegen im Klartext in der User-Datei. Für Geheimnisse ist sie nicht gedacht.
+* Mehr dazu: [docs/SECURITY.md](docs/SECURITY.md)
 
 ### `--validate` in PowerShell
 

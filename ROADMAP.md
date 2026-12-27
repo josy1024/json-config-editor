@@ -23,6 +23,7 @@ Noch nicht zugesagt und nicht gereiht.
 
 ### Für Entwickler
 
+* JSON Schema für den Descriptor: Vorschläge und Fehler beim Tippen in VS Code ([Vorschlag](docs/VORSCHLAG-json-schema.md))
 * NuGet-Paket für die DLL
 * Entwicklermodus: `advanced` pro Feld im Editor umstellen. Diese Angaben bleiben getrennt von den Einstellungswerten, und der Modus bleibt getrennt vom Admin-Modus
 

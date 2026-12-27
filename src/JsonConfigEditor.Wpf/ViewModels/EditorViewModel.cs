@@ -225,14 +225,13 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         var file = Log.CurrentFile;
         try
         {
-            if (File.Exists(file)) Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            if (File.Exists(file)) TextFileOpener.Open(file);
             else if (Directory.Exists(Log.Directory)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Log.Directory}\"") { UseShellExecute = true });
             else Info("Noch kein Log da: " + file);
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            try { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{file}\"") { UseShellExecute = true }); }
-            catch (Exception ex2) when (ex2 is System.ComponentModel.Win32Exception or InvalidOperationException) { Info("Log nicht zu öffnen: " + ex.Message); }
+            Info("Log nicht zu öffnen: " + ex.Message);
         }
     }
 
@@ -658,13 +657,9 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 AtomicFile.WriteAllText(path, "{\n}\n");
             }
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            TextFileOpener.Open(path);
         }
-        catch (Exception)
-        {
-            try { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true }); }
-            catch (Exception ex) { Info("Konnte die Datei nicht öffnen: " + ex.Message); }
-        }
+        catch (Exception ex) { Info("Konnte die Datei nicht öffnen: " + ex.Message); }
     }
 
     private void OpenUserFolder()

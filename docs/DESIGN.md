@@ -36,6 +36,18 @@ Gemeinsame Stile liegen in [Styles.xaml](../src/JsonConfigEditor.Wpf/Themes/Styl
 * Deutsch, kurz, ohne Fachwörter. Eine Meldung sagt, was los ist und was man tun kann
 * Symbol-Knöpfe haben einen Tooltip und `AutomationProperties.Name`
 
+## Stand (0.5.0)
+
+| Was | Stand |
+|---|---|
+| Fluent-Theme, hell und dunkel nach Windows, alle Farben aus dem Theme | umgesetzt |
+| Karten ein- oder zweispaltig je nach Breite | umgesetzt |
+| Rahmen um das Sprungziel bei `--search`, verschwindet nach ein paar Sekunden | umgesetzt, [SPEC 8](SPEC.md#sprung-zu-einem-feld---search) |
+| Listen sortieren mit ▲ ▼ und Alt+↑ ↓ | umgesetzt, [SPEC 5](SPEC.md#listen-sortieren) |
+| Einträge in Listen hinzufügen und löschen | als Nächstes, noch ohne Entwurf und Spec |
+| Texte in mehreren Sprachen | Idee, ohne Spec. Heute nur Deutsch |
+| Hoher Kontrast in Windows | nicht geprüft |
+
 ## Vor einer Änderung an der Oberfläche
 
 * [ ] hell und dunkel
