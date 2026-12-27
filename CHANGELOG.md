@@ -2,6 +2,10 @@
 
 Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [GitHub Releases](https://github.com/josy1024/json-config-editor/releases).
 
+## Unreleased
+
+* Doku: README sagt jetzt, dass "Kopieren" in den Debug-Infos (F3) den Inhalt der User-Datei mitnimmt
+
 ## v0.5.0 – 24.12.2026
 
 * Neu: `--search <Text>` öffnet den Editor mit einem Suchtext, z. B. aus der Befehlspalette einer App. Das Feld mit genau diesem Namen bekommt kurz einen Rahmen, erweiterte Felder werden dafür eingeblendet, Filter gehen auf "Alle". Geht auch, wenn der Editor schon offen ist. In der DLL: `InitialSearch`

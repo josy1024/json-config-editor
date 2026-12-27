@@ -4,7 +4,7 @@
 
 Einstellungen in `appsettings.json` übersichtlich bearbeiten, ohne JSON anzufassen. Schalter als Schalter, Zahlen als Zahlen, Pfade mit Durchsuchen und Prüfung. Geschrieben wird nur eine User-Datei unter `%APPDATA%`, und nur das, was vom Standard abweicht. Updates der App überschreiben also nie die Einstellungen des Users.
 
-Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Spec: [docs/SPEC.md](docs/SPEC.md), Änderungen: [CHANGELOG.md](CHANGELOG.md).
+Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Mehr: [für wen](docs/PRODUCT.md), [Spec](docs/SPEC.md), [Änderungen](CHANGELOG.md), [Roadmap](ROADMAP.md).
 
 ![json-config-editor mit der Beispiel-App aus samples/testapp: Abschnitte links, Filter oben, Felder als Karten mit Favoritenstern, Pfadfeld mit Prüfung](docs/Screenshot.png)
 
@@ -13,7 +13,7 @@ Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Spec: [docs/SPEC.md](
 * **Drei Ebenen**: Werks-Defaults (`appsettings.json` neben der App) < IT-Vorgaben (`%ProgramData%\<App>\appsettings.json`) < eigene Werte (`%APPDATA%\<App>\appsettings.local.json`). Was die IT unter `"Locked"` einträgt, ist gesperrt 🔒.
 * Pro Feld sichtbar, woher der Wert kommt (Standard / IT-Vorgabe / IT gesperrt / eigener Wert), ↺ setzt zurück.
 * **Auto-Erkennung**: `//`-Kommentare in der `appsettings.json` werden zu Beschreibungen, Pfade werden am Key oder Wert erkannt.
-* **Descriptor** `appsettings.editor.json` (optional): Labels, Favoriten oben, Einheiten, Grenzen, read-only, versteckt, erweitert, Neustart-Hinweis, Pfadprüfung inkl. OneDrive-Warnung.
+* **Descriptor** `appsettings.editor.json` (optional): Labels, Favoriten, Einheiten, Grenzen, read-only, versteckt, erweitert, Neustart-Hinweis, Pfadprüfung inkl. OneDrive-Warnung.
 * **Sofort speichern**, atomar. Unbekannte Keys, `_hinweis`-Metadaten und Listen in der User-Datei bleiben erhalten.
 * **Listen sortieren**: Listen (z. B. eine Mikro-Prioliste) zeigt der Editor mit einer nummerierten Zeile pro Eintrag, ▲ ▼ bzw. Alt+↑ ↓ ändern die Reihenfolge. Zeilentext ist die erste Text-Eigenschaft des Eintrags (z. B. `Name`), alle anderen Eigenschaften bleiben unverändert. Hinzufügen und Löschen gehen weiter im Texteditor.
 * **Eigene Favoriten**: Stern ☆ an jedem Feld. Gespeichert in der User-Datei unter `_jsonConfigEditor.favorites`, also pro User. Solange der User keine eigenen hat, gelten die Favoriten aus dem Descriptor; eine leere eigene Liste blendet auch die Descriptor-Favoriten aus. Neue Favoriten, die die App später in den Descriptor aufnimmt, tauchen auch bei eigener Liste auf; selbst abgewählte bleiben weg.
@@ -119,6 +119,14 @@ Die Liste kommt aus `apps.json`-Dateien und den zuletzt geöffneten Apps:
 * Speichern ist atomar und auf die Platte gezwungen: nach Absturz oder Stromausfall liegt die alte oder die neue Fassung da, nie eine halbe. Übrig gebliebene `*.tmp` älter als 1 Tag räumt der Editor beim Öffnen weg.
 * Log: `%LOCALAPPDATA%\JsonConfigEditor\logs`, 7 Tage. Enthält Pfade und Keys, keine Werte.
 
+### Sicherheit und Daten
+
+* Der Editor lädt nichts herunter, sendet nichts und braucht keine Admin-Rechte. Nur ein Klick auf die Versionszeile öffnet GitHub im Browser.
+* **Vor dem Kopieren aus F3 lesen:** Die Debug-Infos enthalten Pfade und den Inhalt der User-Datei (bis 8.000 Zeichen). Stehen dort Passwörter oder Tokens, landen sie im Ticket.
+* Einstellungen liegen im Klartext in der User-Datei. Für Geheimnisse ist sie nicht gedacht.
+
+### `--validate` in PowerShell
+
 PowerShell wartet bei GUI-Programmen nicht auf den Exit-Code. Für `--validate` deshalb pipen:
 
 ```powershell
@@ -200,7 +208,9 @@ dotnet test tests/JsonConfigEditor.Tests
 dotnet run --project src/JsonConfigEditor.App -- samples/praxisrecorder/appsettings.editor.json --user "$env:TEMP\jce-test.json"
 ```
 
-Release: Tag `v*` pushen, GitHub Actions baut `JsonConfigEditor-<ver>-win-x64.zip` (framework-dependent, .NET 10 Desktop Runtime nötig) und `SHA256SUMS.txt`.
+Starttest mit Fenster: `tools\Test-Startup.ps1`, siehe [AGENTS.md](AGENTS.md).
+
+Release ([Ablauf](RELEASING.md)): Tag `v*` pushen, GitHub Actions baut `JsonConfigEditor-<ver>-win-x64.zip` (framework-dependent, .NET 10 Desktop Runtime nötig) und `SHA256SUMS.txt`.
 
 ## Autor
 
