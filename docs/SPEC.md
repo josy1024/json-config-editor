@@ -334,7 +334,7 @@ Bedienelemente:
 * **Sparse**: in die User-Datei kommt ein Key nur, wenn sein Wert vom wirksamen Wert aus Base+Machine abweicht. Wird ein Wert auf den Default zurückgestellt, fliegt der Key raus. Leere Abschnitte fliegen raus.
 * **Patchen statt neu schreiben**: die User-Datei wird als `JsonNode` geladen und nur an den geänderten Stellen angefasst. Unbekannte Keys, `_`-Metadaten, Arrays und Reihenfolge bleiben erhalten. Kommentare in der User-Datei gehen beim Schreiben verloren (steht so in der Doku).
 * Zahlen werden als JSON-Zahl geschrieben, Bools als `true/false`, nie als String.
-* **Externe Änderung** (App schreibt z. B. per Auto-Config): FileSystemWatcher → neu laden, Hinweis "Datei wurde von außen geändert, neu geladen". Feld, das gerade bearbeitet wird, behält den Fokus.
+* **Externe Änderung** (App schreibt z. B. per Auto-Config): FileSystemWatcher → neu laden, Hinweis "Datei wurde von außen geändert, neu geladen". Feld, das gerade bearbeitet wird, behält den Fokus. Das gilt auch, wenn der User speichert, bevor neu geladen wurde: Die Änderung der App bleibt in der Datei und erscheint im Editor.
 * **Kaputte User-Datei**: nie überschreiben. Banner oben mit Fehlermeldung + "Letzten guten Stand wiederherstellen" (nur wenn `.bak` gültig ist; kaputte Fassung wird zu `.kaputt-<datum>`) + "Im Texteditor öffnen" + "Sicherung anlegen und neu beginnen" (benennt um in `.kaputt-<datum>`).
 * **Gesperrte Felder** werden nie in die User-Datei geschrieben.
 

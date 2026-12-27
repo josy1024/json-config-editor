@@ -214,6 +214,7 @@ public static class ConfigWriter
             }
         }
         AtomicFile.WriteAllText(path, text);
+        doc.OnUserFileSaved(before, text);
         Written?.Invoke(path, text);
     }
 }

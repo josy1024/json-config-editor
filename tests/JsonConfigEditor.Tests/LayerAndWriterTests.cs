@@ -49,6 +49,43 @@ public class LayerAndWriterTests
         Assert.Equal(ValueOrigin.Default, doc.Find("Live:Enabled")!.Origin);
     }
 
+    /// <summary>
+    /// App schreibt, und bevor der Editor neu geladen hat, speichert der User ein anderes Feld: Der eigene Schreibstand
+    /// enthält dann schon die Änderung der App. Der Editor muss wissen, dass er sie noch nicht anzeigt.
+    /// </summary>
+    [Fact]
+    public void Externe_Aenderung_kurz_vor_dem_eigenen_Speichern_wird_gemerkt()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("""{ "Live": { "Model": "alt.bin" } }""");
+        var doc = t.Load();
+        Assert.False(doc.HasUnseenChanges);
+
+        t.WithUser("""{ "Live": { "Model": "app.bin" } }""");
+        ConfigWriter.Set(doc, "Output:HistoryCount", JsonValue.Create(5));
+        Assert.True(doc.HasUnseenChanges);
+
+        // noch ein eigenes Speichern darf den Merker nicht löschen
+        ConfigWriter.Set(doc, "Output:HistoryCount", JsonValue.Create(6));
+        Assert.True(doc.HasUnseenChanges);
+
+        doc.Reload();
+        Assert.False(doc.HasUnseenChanges);
+        Assert.Equal("app.bin", doc.Find("Live:Model")!.StringValue);
+        Assert.Equal(6, (int)doc.Find("Output:HistoryCount")!.NumberValue!);
+    }
+
+    [Fact]
+    public void Nur_eigenes_Speichern_gilt_nicht_als_externe_Aenderung()
+    {
+        using var t = new TempDir().WithBase(Base);
+        var doc = t.Load();
+        ConfigWriter.Set(doc, "Output:HistoryCount", JsonValue.Create(5));
+        ConfigWriter.Set(doc, "Live:Enabled", JsonValue.Create(false));
+        ConfigWriter.SetFavorites(doc, ["Live:Enabled"]);
+        ConfigWriter.Reset(doc, "Live:Enabled");
+        Assert.False(doc.HasUnseenChanges);
+    }
+
     [Fact]
     public void Zahl_gleich_Default_auch_als_7_0()
     {
