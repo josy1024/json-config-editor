@@ -19,7 +19,7 @@ Danach die EXE wirklich starten. Der Test öffnet beide Beispiele und die Starts
 
 ## Stolperfallen
 
-* **Unit-Tests öffnen kein Fenster.** `JsonConfigEditor.Tests` deckt `Core` und `CommandLine.cs` ab, `JsonConfigEditor.Wpf.Tests` die ViewModels. XAML, Tasten und Fokus prüft keiner davon. Neue Logik gehört nach `Core`
+* **Unit-Tests öffnen kein Fenster.** `JsonConfigEditor.Tests` deckt `Core` und `CommandLine.cs` ab, `JsonConfigEditor.Wpf.Tests` die ViewModels und die Bindungen in XAML. Tasten und Fokus prüft keiner davon. Neue Logik gehört nach `Core`
 * **Fehler im Fenster beenden die App nicht.** Sie zeigt eine Meldung und läuft weiter. Ob ein Start sauber war, steht im Log unter `%LOCALAPPDATA%\JsonConfigEditor\logs`
 * **Asset-Namen am Release nie ändern.** Andere Apps bauen die Download-URL aus der Version zusammen
 * **Alte Versionen sprechen mit.** Descriptor nur additiv erweitern. Zweiter Aufruf und offenes Fenster können verschiedene Versionen sein (Named Pipe, SPEC 8b)
