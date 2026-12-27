@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 900" width="780" height="900" role="img" font-family="Segoe UI, Arial, sans-serif">
+<title>Code-Überblick json-config-editor</title>
+<desc>App nutzt Wpf, Wpf nutzt Core, Core liest drei JSON-Dateien und schreibt nur die User-Datei. Gestrichelte gelbe Kästen sind Schwachstellen.</desc>
+<style>.h{font-size:14px;font-weight:600;fill:#1f2933}.s{font-size:12px;fill:#52606d}.c{fill:#e1f5ee;stroke:#0f6e56}.w{fill:#faeeda;stroke:#854f0b;stroke-width:1.5;stroke-dasharray:5 3}.g{fill:#efefef;stroke:#5e5e5e}.b{fill:none;stroke:#9aa5b1;stroke-dasharray:4 4}.a{fill:none;stroke:#52606d;stroke-width:1.3}</style>
+<defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52606d"/></marker></defs>
+<rect width="780" height="900" fill="#fff"/>
+<rect class="b" x="40" y="30" width="460" height="100" rx="8"/><text class="h" x="60" y="52">App (EXE)</text>
+<rect class="c" x="60" y="65" width="180" height="50" rx="4"/><text class="h" x="150.0" y="86" text-anchor="middle">Program</text><text class="s" x="150.0" y="104" text-anchor="middle">startet und verbindet</text>
+<rect class="c" x="280" y="65" width="200" height="50" rx="4"/><text class="h" x="380.0" y="86" text-anchor="middle">CommandLine</text><text class="s" x="380.0" y="104" text-anchor="middle">liest die Optionen</text>
+<rect class="g" x="520" y="65" width="180" height="50" rx="4"/><text class="h" x="610.0" y="86" text-anchor="middle">Eigene WPF-App</text><text class="s" x="610.0" y="104" text-anchor="middle">bettet die DLL ein</text>
+<rect class="b" x="40" y="170" width="700" height="184" rx="8"/><text class="h" x="520" y="220">Wpf (Fenster, MVVM)</text>
+<rect class="c" x="60" y="200" width="180" height="50" rx="4"/><text class="h" x="150.0" y="221" text-anchor="middle">AppPicker</text><text class="s" x="150.0" y="239" text-anchor="middle">Startseite</text>
+<rect class="c" x="280" y="200" width="200" height="50" rx="4"/><text class="h" x="380.0" y="221" text-anchor="middle">ConfigEditorView</text><text class="s" x="380.0" y="239" text-anchor="middle">XAML, Fokus, Scrollen</text>
+<rect class="c" x="280" y="284" width="200" height="50" rx="4"/><text class="h" x="380.0" y="305" text-anchor="middle">EditorViewModel</text><text class="s" x="380.0" y="323" text-anchor="middle">Filter, Sprung, Meldungen</text>
+<rect class="c" x="520" y="284" width="180" height="50" rx="4"/><text class="h" x="610.0" y="305" text-anchor="middle">FieldViewModel</text><text class="s" x="610.0" y="323" text-anchor="middle">eine Karte, Timer</text>
+<rect class="b" x="40" y="394" width="700" height="350" rx="8"/><text class="h" x="165" y="416">Core (ohne WPF)</text>
+<rect class="c" x="60" y="430" width="180" height="50" rx="4"/><text class="h" x="150.0" y="451" text-anchor="middle">AppCatalog</text><text class="s" x="150.0" y="469" text-anchor="middle">bekannte Apps</text>
+<rect class="c" x="280" y="430" width="200" height="50" rx="4"/><text class="h" x="380.0" y="451" text-anchor="middle">UserFileSync</text><text class="s" x="380.0" y="469" text-anchor="middle">eigenes / fremdes Schreiben</text>
+<rect class="c" x="520" y="430" width="180" height="50" rx="4"/><text class="h" x="610.0" y="451" text-anchor="middle">FieldEdit</text><text class="s" x="610.0" y="469" text-anchor="middle">prüfen, neu versuchen</text>
+<rect class="c" x="60" y="510" width="180" height="50" rx="4"/><text class="h" x="150.0" y="531" text-anchor="middle">SingleInstance</text><text class="s" x="150.0" y="549" text-anchor="middle">Mutex, Named Pipe</text>
+<rect class="w" x="280" y="510" width="200" height="50" rx="4"/><text class="h" x="380.0" y="531" text-anchor="middle">ConfigDocument</text><text class="s" x="380.0" y="549" text-anchor="middle">führt Ebenen zusammen</text>
+<rect class="w" x="520" y="510" width="180" height="50" rx="4"/><text class="h" x="610.0" y="531" text-anchor="middle">ConfigWriter</text><text class="s" x="610.0" y="549" text-anchor="middle">schreibt Abweichungen</text>
+<rect class="c" x="60" y="590" width="180" height="50" rx="4"/><text class="h" x="150.0" y="611" text-anchor="middle">PathChecker</text><text class="s" x="150.0" y="629" text-anchor="middle">Pfad da, beschreibbar?</text>
+<rect class="c" x="280" y="590" width="200" height="50" rx="4"/><text class="h" x="380.0" y="611" text-anchor="middle">EditorDescriptor</text><text class="s" x="380.0" y="629" text-anchor="middle">Labels, Typen, Auswahl</text>
+<rect class="c" x="520" y="590" width="180" height="50" rx="4"/><text class="h" x="610.0" y="611" text-anchor="middle">FieldValidator</text><text class="s" x="610.0" y="629" text-anchor="middle">Text zu Wert</text>
+<rect class="w" x="60" y="670" width="180" height="50" rx="4"/><text class="h" x="150.0" y="691" text-anchor="middle">Log</text><text class="s" x="150.0" y="709" text-anchor="middle">statisch, nie Werte</text>
+<rect class="c" x="280" y="670" width="200" height="50" rx="4"/><text class="h" x="380.0" y="691" text-anchor="middle">SafeFile</text><text class="s" x="380.0" y="709" text-anchor="middle">liest, wartet bei Sperre</text>
+<rect class="c" x="520" y="670" width="180" height="50" rx="4"/><text class="h" x="610.0" y="691" text-anchor="middle">AtomicFile</text><text class="s" x="610.0" y="709" text-anchor="middle">Temp-Datei, umbenennen</text>
+<rect class="g" x="60" y="800" width="180" height="50" rx="4"/><text class="h" x="150.0" y="821" text-anchor="middle">Basisdatei</text><text class="s" x="150.0" y="839" text-anchor="middle">Werkseinstellung</text>
+<rect class="g" x="280" y="800" width="200" height="50" rx="4"/><text class="h" x="380.0" y="821" text-anchor="middle">Machine-Datei</text><text class="s" x="380.0" y="839" text-anchor="middle">Vorgaben, Sperren der IT</text>
+<rect class="g" x="520" y="800" width="180" height="50" rx="4"/><text class="h" x="610.0" y="821" text-anchor="middle">User-Datei</text><text class="s" x="610.0" y="839" text-anchor="middle">nur die wird geschrieben</text>
+<path class="a" d="M110 115V198" marker-end="url(#p)"/>
+<path class="a" d="M200 115V148H350V198" marker-end="url(#p)"/>
+<path class="a" d="M610 115V148H420V198" marker-end="url(#p)"/>
+<path class="a" d="M380 250V282" marker-end="url(#p)"/>
+<path class="a" d="M482 309H518" marker-end="url(#p)" marker-start="url(#p)"/>
+<path class="a" d="M150 250V428" marker-end="url(#p)"/>
+<path class="a" d="M380 334V428" marker-end="url(#p)"/>
+<path class="a" d="M610 334V428" marker-end="url(#p)"/>
+<path class="a" d="M380 480V508" marker-end="url(#p)"/>
+<path class="a" d="M610 480V508" marker-end="url(#p)"/>
+<path class="a" d="M520 535H482" marker-end="url(#p)"/>
+<path class="a" d="M380 560V588" marker-end="url(#p)"/>
+<path class="a" d="M280 535H262V695H278" marker-end="url(#p)"/>
+<path class="a" d="M700 535H722V695H702" marker-end="url(#p)"/>
+<path class="a" d="M150 800V768H350V722" marker-end="url(#p)"/>
+<path class="a" d="M380 800V722" marker-end="url(#p)"/>
+<path class="a" d="M570 800V768H410V722" marker-end="url(#p)"/>
+<path class="a" d="M640 720V798" marker-end="url(#p)"/>
+<rect class="c" x="60" y="868" width="14" height="14" rx="3"/><text class="s" x="82" y="880">Code</text><rect class="w" x="150" y="868" width="14" height="14" rx="3"/><text class="s" x="172" y="880">Schwachstelle</text><rect class="g" x="290" y="868" width="14" height="14" rx="3"/><text class="s" x="312" y="880">außerhalb: Dateien, eigene App</text>
+</svg>
