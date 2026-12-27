@@ -6,110 +6,19 @@ using JsonConfigEditor.Core;
 
 namespace JsonConfigEditor.Wpf.ViewModels;
 
-public sealed class SavedEventArgs(IReadOnlyList<string> changedKeys, bool restartRequired) : EventArgs
-{
-    /// <summary>Alle seit dem Öffnen gespeicherten Keys.</summary>
-    public IReadOnlyList<string> ChangedKeys { get; } = changedKeys;
-    /// <summary>Mindestens ein gespeicherter Key gilt erst nach Neustart der App.</summary>
-    public bool RestartRequired { get; } = restartRequired;
-    /// <summary>Der Key, der gerade gespeichert wurde.</summary>
-    public string? LastKey { get; init; }
-}
-
-public sealed class SectionViewModel : ObservableObject
-{
-    private bool _isVisible = true;
-    private bool _hasVisibleFields;
-
-    public SectionViewModel(ConfigSection section, IEnumerable<FieldViewModel> fields)
-    {
-        Section = section;
-        Fields = fields.ToList();
-    }
-
-    public ConfigSection Section { get; }
-    public string Name => Section.Name;
-    public string Label => Section.Label;
-    public string? Description => Section.Description;
-    public bool HasDescription => !string.IsNullOrWhiteSpace(Section.Description);
-    public string? Hint => Section.Hint;
-    public bool HasHint => !string.IsNullOrWhiteSpace(Section.Hint);
-    public string Glyph => Icons.For(Section.Icon, Section.Name);
-    public IReadOnlyList<FieldViewModel> Fields { get; }
-    public int VisibleCount => Fields.Count(f => f.IsVisible);
-    public int Count => Fields.Count(f => !f.Field.Hidden || f.Field.IsFavorite);
-
-    public bool HasVisibleFields
-    {
-        get => _hasVisibleFields;
-        set => Set(ref _hasVisibleFields, value);
-    }
-
-    public bool IsVisible
-    {
-        get => _isVisible;
-        set => Set(ref _isVisible, value);
-    }
-
-    internal void RaiseCounts()
-    {
-        OnPropertyChanged(nameof(VisibleCount));
-        OnPropertyChanged(nameof(Count));
-    }
-}
-
-public sealed class ChipViewModel(string label, int count, SectionViewModel? section) : ObservableObject
-{
-    private bool _isSelected;
-    private bool _isVisible = true;
-    private int _count = count;
-    public string Label { get; } = label;
-    public int Count
-    {
-        get => _count;
-        private set => Set(ref _count, value);
-    }
-    public SectionViewModel? Section { get; } = section;
-    public Action<ChipViewModel>? Selected { get; set; }
-    public bool IsVisible
-    {
-        get => _isVisible;
-        set => Set(ref _isVisible, value);
-    }
-
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set
-        {
-            if (Set(ref _isSelected, value) && value) Selected?.Invoke(this);
-        }
-    }
-
-    internal void UpdateCount(int count) => Count = count;
-}
-
-/// <summary>Nav-Eintrag links für einen Abschnitt.</summary>
-public sealed record NavItem(string Label, string Glyph, object Target)
-{
-    /// <summary>Screenreader (UI Automation) lesen den Namen eines Listeneintrags aus ToString: nur das Label.</summary>
-    public override string ToString() => Label;
-}
-
-/// <summary>Ganzer Editor: Dokument, Filter, Banner, Dateiüberwachung.</summary>
-public sealed class EditorViewModel : ObservableObject, IDisposable
+/// <summary>Ganzer Editor: verbindet Dokument, Filter, Banner und Dateiüberwachung mit dem Fenster.</summary>
+public sealed class EditorViewModel : ObservableObject, IFieldHost, IDisposable
 {
     private readonly List<FieldViewModel> _all = [];
     private readonly HashSet<string> _savedKeys = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DispatcherTimer _reloadTimer;
     private readonly DispatcherTimer _infoTimer;
     private readonly DispatcherTimer _jumpTimer;
     private FieldViewModel? _jumpTarget;
-    private FileSystemWatcher? _watcher;
-    private UserFileSync? _sync;
+    private readonly UserFileCommands _userFile;
+    private readonly UserFileWatcher? _watcher;
+    private readonly UserFileSync? _sync;
     private string _search = "";
-    private bool _changedOnly;
-    private bool _favoritesOnly;
+    private FieldView _view = FieldView.All;
     private bool _showAdvanced;
     private ChipViewModel? _chip;
     private string? _info;
@@ -118,17 +27,16 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     public EditorViewModel(ConfigEditorOptions options)
     {
         Options = options;
-        _reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
-        _reloadTimer.Tick += (_, _) => { _reloadTimer.Stop(); ReloadFromDisk(); };
+        _userFile = new UserFileCommands(() => Document, Info, ShowReplacedFile);
         _infoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         _infoTimer.Tick += (_, _) => { _infoTimer.Stop(); InfoMessage = null; };
         _jumpTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _jumpTimer.Tick += (_, _) => Highlight(null);
 
         OpenUserFileCommand = new RelayCommand(OpenUserFile);
-        OpenUserFolderCommand = new RelayCommand(OpenUserFolder);
-        BackupBrokenCommand = new RelayCommand(BackupBroken);
-        RestoreLastGoodCommand = new RelayCommand(RestoreLastGood, () => CanRestoreLastGood);
+        OpenUserFolderCommand = new RelayCommand(_userFile.OpenFolder);
+        BackupBrokenCommand = new RelayCommand(_userFile.BackupBroken);
+        RestoreLastGoodCommand = new RelayCommand(_userFile.RestoreLastGood, () => CanRestoreLastGood);
         ReloadCommand = new RelayCommand(ReloadFromDisk);
         ClearSearchCommand = new RelayCommand(() => SearchText = "");
 
@@ -154,7 +62,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
                  + (Document.WriteBlockedReason != null ? " – nur Ansicht: " + Document.WriteBlockedReason : ""));
         _sync = new UserFileSync(Document);
         Build();
-        StartWatching();
+        _watcher = new UserFileWatcher(Document.Paths.UserFile, ReloadFromDisk);
     }
 
     public ConfigEditorOptions Options { get; }
@@ -258,7 +166,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     public bool HasRootHint => !string.IsNullOrWhiteSpace(RootHint);
 
     public bool HasFavorites => Favorites.Count > 0;
-    public int TotalCount => _all.Count(f => !f.Field.Hidden || f.Field.IsFavorite);
+    public int TotalCount => _all.Count(f => FieldFilter.IsListed(f.Field));
     public int FilteredCount => _all.Count(f => f.IsVisible);
     public int FavoriteCount => Favorites.Count;
     public int ChangedCount => _all.Count(f => f.IsChanged);
@@ -283,47 +191,21 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     }
     public bool HasSearch => _search.Length > 0;
 
-    public bool ShowChangedOnly
-    {
-        get => _changedOnly;
-        set
-        {
-            if (!Set(ref _changedOnly, value)) return;
-            if (value && _favoritesOnly)
-            {
-                _favoritesOnly = false;
-                OnPropertyChanged(nameof(ShowFavoritesOnly));
-            }
-            OnPropertyChanged(nameof(ShowAll));
-            ApplyFilter();
-        }
-    }
+    // Drei Schalter in der Oberfläche, ein Zustand dahinter
+    public bool ShowAll { get => _view == FieldView.All; set => SetView(FieldView.All, value); }
+    public bool ShowChangedOnly { get => _view == FieldView.Changed; set => SetView(FieldView.Changed, value); }
+    public bool ShowFavoritesOnly { get => _view == FieldView.Favorites; set => SetView(FieldView.Favorites, value); }
 
-    public bool ShowFavoritesOnly
+    /// <summary>Einschalten wählt die Ansicht, Ausschalten der gewählten geht zurück auf "Alle".</summary>
+    private void SetView(FieldView view, bool on)
     {
-        get => _favoritesOnly;
-        set
-        {
-            if (!Set(ref _favoritesOnly, value)) return;
-            if (value && _changedOnly)
-            {
-                _changedOnly = false;
-                OnPropertyChanged(nameof(ShowChangedOnly));
-            }
-            OnPropertyChanged(nameof(ShowAll));
-            ApplyFilter();
-        }
-    }
-
-    public bool ShowAll
-    {
-        get => !_changedOnly && !_favoritesOnly;
-        set
-        {
-            if (!value) return;
-            ShowChangedOnly = false;
-            ShowFavoritesOnly = false;
-        }
+        if (on == (_view == view)) return;
+        if (!on && view == FieldView.All) return; // "Alle" geht nur aus, wenn etwas anderes gewählt wird
+        _view = on ? view : FieldView.All;
+        OnPropertyChanged(nameof(ShowAll));
+        OnPropertyChanged(nameof(ShowChangedOnly));
+        OnPropertyChanged(nameof(ShowFavoritesOnly));
+        ApplyFilter();
     }
 
     public bool ShowAdvanced
@@ -332,7 +214,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         set { if (Set(ref _showAdvanced, value)) ApplyFilter(); }
     }
 
-    public bool HasAdvanced => _all.Any(f => f.Field.Advanced && !f.Field.Hidden && !f.Field.IsFavorite);
+    public bool HasAdvanced => _all.Any(f => FieldFilter.IsListed(f.Field) && FieldFilter.IsHiddenAsAdvanced(f.Field));
 
     public string? InfoMessage
     {
@@ -367,7 +249,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         ResetFilters();
         SearchText = search;
 
-        var hits = _all.Where(f => (!f.Field.Hidden || f.IsFavorite) && f.Matches(search)).ToList();
+        var hits = _all.Where(f => FieldFilter.IsListed(f.Field) && f.Matches(search)).ToList();
         var fields = hits.Select(f => f.Field).ToList();
         var target = FieldJump.Pick(fields, search, FindSection(section)?.Name);
         if (FieldJump.NeedsAdvanced(fields, target)) ShowAdvanced = true;
@@ -406,6 +288,12 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     }
 
     internal string SectionLabel(string name) => Document?.FindSection(name)?.Label ?? name;
+
+    // Für die Karten, von außen nicht sichtbar
+    string IFieldHost.SectionLabel(string name) => SectionLabel(name);
+    void IFieldHost.OnFieldSaved(FieldViewModel field) => OnFieldSaved(field);
+    void IFieldHost.ReloadNow() => ReloadNow();
+    void IFieldHost.Info(string message) => Info(message);
 
     // ---------------------------------------------------------------- Aufbau
 
@@ -481,15 +369,8 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
 
     public void ApplyFilter()
     {
-        var search = _search.Trim();
-        foreach (var f in _all)
-        {
-            f.IsVisible = (!f.Field.Hidden || f.Field.IsFavorite)
-                          && (_showAdvanced || !f.Field.Advanced || f.Field.IsFavorite)
-                          && (!_changedOnly || f.IsChanged)
-                          && (!_favoritesOnly || f.IsFavorite)
-                          && (search.Length == 0 || f.Matches(search));
-        }
+        var filter = new FieldFilter(_search, _view, _showAdvanced);
+        foreach (var f in _all) f.IsVisible = filter.IsVisible(f.Field, f.SectionLabel, f.ListLabels);
         var chipSection = _chip?.Section;
         foreach (var s in Sections)
         {
@@ -549,50 +430,16 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         _savedKeys.Add(field.Key);
         OnPropertyChanged(nameof(ChangedCount));
         OnPropertyChanged(nameof(ChangedLabel));
-        if (_changedOnly) ApplyFilter();
+        if (_view == FieldView.Changed) ApplyFilter();
         var restart = _all.Any(f => f.RestartRequired && _savedKeys.Contains(f.Key));
         if (field.RestartRequired) Info($"„{field.Label}“ gilt erst nach einem Neustart der App.");
         Saved?.Invoke(this, new SavedEventArgs(_savedKeys.ToList(), restart) { LastKey = field.Key });
     }
 
-    private void StartWatching()
-    {
-        var dir = Path.GetDirectoryName(Document.Paths.UserFile)!;
-        try
-        {
-            Directory.CreateDirectory(dir);
-            _watcher = new FileSystemWatcher(dir, Path.GetFileName(Document.Paths.UserFile))
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
-                EnableRaisingEvents = true,
-            };
-            // Events kommen auf einem Threadpool-Thread, Reload läuft entprellt auf dem UI-Thread
-            FileSystemEventHandler kick = (_, _) => KickReloadFromAnyThread();
-            _watcher.Changed += kick;
-            _watcher.Created += kick;
-            _watcher.Deleted += kick;
-            _watcher.Renamed += (_, _) => KickReloadFromAnyThread();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            // ohne Überwachung geht's auch, dann eben kein Auto-Reload
-        }
-    }
-
-    private Dispatcher? _uiDispatcher = Dispatcher.CurrentDispatcher;
-
-    private void KickReloadFromAnyThread() => _uiDispatcher?.BeginInvoke(KickReload);
-
-    private void KickReload()
-    {
-        _reloadTimer.Stop();
-        _reloadTimer.Start();
-    }
-
     /// <summary>Sofort neu laden, z. B. wenn eine Liste beim Verschieben schon anders in der Datei stand.</summary>
     internal void ReloadNow()
     {
-        _reloadTimer.Stop();
+        _watcher?.CancelPending();
         ReloadFromDisk();
     }
 
@@ -624,66 +471,14 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         _infoTimer.Start();
     }
 
-    // ---------------------------------------------------------------- Befehle
+    public void OpenUserFile() => _userFile.OpenFile();
 
-    public void OpenUserFile()
+    /// <summary>User-Datei gesichert oder wiederhergestellt: alle Werte neu, auch angefangene Eingaben.</summary>
+    private void ShowReplacedFile()
     {
-        if (Document == null) return;
-        var path = Document.Paths.UserFile;
-        try
-        {
-            if (!File.Exists(path))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                AtomicFile.WriteAllText(path, "{\n}\n");
-            }
-            TextFileOpener.Open(path);
-        }
-        catch (Exception ex) { Info("Konnte die Datei nicht öffnen: " + ex.Message); }
-    }
-
-    private void OpenUserFolder()
-    {
-        if (Document == null) return;
-        var dir = Path.GetDirectoryName(Document.Paths.UserFile)!;
-        try
-        {
-            Directory.CreateDirectory(dir);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex) { Info("Konnte den Ordner nicht öffnen: " + ex.Message); }
-    }
-
-    private void BackupBroken()
-    {
-        try
-        {
-            var backup = ConfigWriter.BackupBrokenUserFile(Document);
-            foreach (var f in _all) f.LoadFromModel();
-            RaiseUserFileState();
-            RefreshFavoriteViews();
-            Info($"Sicherung angelegt: {Path.GetFileName(backup)}. Du startest mit den Standardwerten.");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ConfigEditorException)
-        {
-            Info("Sicherung fehlgeschlagen: " + ex.Message);
-        }
-    }
-
-    private void RestoreLastGood()
-    {
-        try
-        {
-            var broken = ConfigWriter.RestoreLastGood(Document);
-            foreach (var f in _all) f.LoadFromModel();
-            RaiseUserFileState();
-            RefreshFavoriteViews();
-            Info("Letzter guter Stand ist zurück" + (broken != null ? $", die kaputte Fassung liegt als {Path.GetFileName(broken)} daneben." : "."));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ConfigEditorException or InvalidOperationException)
-        {
-            Info("Wiederherstellen fehlgeschlagen: " + ex.Message);
-        }
+        foreach (var f in _all) f.LoadFromModel();
+        RaiseUserFileState();
+        RefreshFavoriteViews();
     }
 
     private void RaiseUserFileState()
@@ -694,6 +489,12 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(RestoreLastGoodLabel));
         OnPropertyChanged(nameof(ChangedCount));
         OnPropertyChanged(nameof(ChangedLabel));
+        OnPropertyChanged(nameof(Warnings));
+        OnPropertyChanged(nameof(HasWarnings));
+        OnPropertyChanged(nameof(WarningsTitle));
+        OnPropertyChanged(nameof(RootHint));
+        OnPropertyChanged(nameof(HasRootHint));
+        foreach (var s in Sections) s.RaiseHint();
     }
 
     /// <summary>Offene Eingaben sofort speichern (Fenster schließt).</summary>
@@ -706,10 +507,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     {
         _sync?.Dispose();
         _watcher?.Dispose();
-        _watcher = null;
-        _reloadTimer.Stop();
         _infoTimer.Stop();
         _jumpTimer.Stop();
-        _uiDispatcher = null;
     }
 }

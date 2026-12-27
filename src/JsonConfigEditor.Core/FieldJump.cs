@@ -22,10 +22,7 @@ public static class FieldJump
 
     /// <summary>"Erweitert anzeigen" nötig? Wenn das Ziel sonst versteckt wäre oder es nur erweiterte Treffer gibt.</summary>
     public static bool NeedsAdvanced(IReadOnlyList<ConfigField> hits, ConfigField? target) =>
-        target != null ? IsHiddenAsAdvanced(target) : hits.Count > 0 && hits.All(IsHiddenAsAdvanced);
-
-    /// <summary>Favoriten sind immer sichtbar, auch erweiterte.</summary>
-    private static bool IsHiddenAsAdvanced(ConfigField f) => f.Advanced && !f.IsFavorite;
+        target != null ? FieldFilter.IsHiddenAsAdvanced(target) : hits.Count > 0 && hits.All(FieldFilter.IsHiddenAsAdvanced);
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }

@@ -203,7 +203,7 @@ Listen (JSON-Arrays) führt `IConfiguration` **nach Index** zusammen: Hat die Ba
 ## Bauen
 
 ```powershell
-dotnet test tests/JsonConfigEditor.Tests
+dotnet test JsonConfigEditor.sln
 ```
 
 ```powershell

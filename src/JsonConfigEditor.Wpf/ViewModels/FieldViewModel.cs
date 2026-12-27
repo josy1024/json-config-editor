@@ -11,7 +11,7 @@ namespace JsonConfigEditor.Wpf.ViewModels;
 /// <summary>Eine Karte. Favorit und Abschnitt zeigen dieselbe Instanz, also immer denselben Wert.</summary>
 public sealed class FieldViewModel : ObservableObject
 {
-    private readonly EditorViewModel _owner;
+    private readonly IFieldHost _owner;
     private readonly DispatcherTimer _commitTimer;
     private string _text = "";
     private string? _error;
@@ -24,7 +24,9 @@ public sealed class FieldViewModel : ObservableObject
     private readonly FieldEdit _edit;
     private readonly DispatcherTimer _retryTimer;
 
-    public FieldViewModel(ConfigField field, EditorViewModel owner)
+    public FieldViewModel(ConfigField field, EditorViewModel owner) : this(field, (IFieldHost)owner) { }
+
+    internal FieldViewModel(ConfigField field, IFieldHost owner)
     {
         Field = field;
         _owner = owner;
@@ -470,15 +472,10 @@ public sealed class FieldViewModel : ObservableObject
         CommandManager.InvalidateRequerySuggested();
     }
 
-    public bool Matches(string search) =>
-        Label.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-        || Key.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || (Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false)
-        || SectionLabel.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-        || ListItems.Any(i => i.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase))
-        || Field.Options.Any(o => o.Label.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-                                  || o.ValueText.Contains(search, StringComparison.CurrentCultureIgnoreCase)
-                                  || (o.Description?.Contains(search, StringComparison.CurrentCultureIgnoreCase) ?? false));
+    /// <summary>Zeilentexte der Liste, die Suche findet auch die.</summary>
+    internal IEnumerable<string> ListLabels => ListItems.Select(i => i.Label);
+
+    public bool Matches(string search) => FieldFilter.Matches(Field, search, SectionLabel, ListLabels);
 }
 
 /// <summary>Ein Eintrag im Dropdown. Option null = unbekannter Wert aus der Datei (nur Anzeige).</summary>

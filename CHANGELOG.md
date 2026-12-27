@@ -4,6 +4,11 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unreleased
 
+* Fix: Ändert sich die User-Datei von außen, während der Editor offen ist, zeigt er jetzt auch neue Hinweise und `_hinweis`-Texte, und behobene verschwinden. Bisher kamen sie erst beim nächsten Öffnen
+* Entwicklung: `ConfigDocument` und `EditorViewModel` in kleinere Teile zerlegt, Bedienung unverändert. Die Filterregel steht jetzt an einer Stelle (`FieldFilter`)
+* Entwicklung: Editor und Karte haben eigene Tests ohne Fenster (`JsonConfigEditor.Wpf.Tests`)
+* Doku: [Architektur-Review vom 27.12.2026](docs/ARCHITEKTUR-REVIEW-2026-12-27.md)
+
 ## v0.5.1 – 27.12.2026
 
 Ein Sicherheits-Fix, und das Fenster hängt nicht mehr.

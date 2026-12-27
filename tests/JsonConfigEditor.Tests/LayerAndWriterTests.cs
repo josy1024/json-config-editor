@@ -145,7 +145,7 @@ public class LayerAndWriterTests
     public void Neue_App_Favoriten_kommen_auch_bei_eigener_Liste_dazu(string? user, string? known, string descriptor, string expected)
     {
         static List<string>? L(string? s) => s?.Split(',').ToList();
-        Assert.Equal(L(expected), ConfigDocument.EffectiveFavorites(L(user), L(known), L(descriptor)!));
+        Assert.Equal(L(expected), FavoriteMerge.Effective(L(user), L(known), L(descriptor)!));
     }
 
     [Fact]
