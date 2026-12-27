@@ -106,7 +106,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _jumpTimer;
     private FieldViewModel? _jumpTarget;
     private FileSystemWatcher? _watcher;
-    private string? _lastWritten;
+    private UserFileSync? _sync;
     private string _search = "";
     private bool _changedOnly;
     private bool _favoritesOnly;
@@ -152,9 +152,9 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         Document.CheckWritable();
         Log.Info($"Geöffnet: {Document.Paths.UserFile} (Basis {Document.Paths.BaseFile})"
                  + (Document.WriteBlockedReason != null ? " – nur Ansicht: " + Document.WriteBlockedReason : ""));
+        _sync = new UserFileSync(Document);
         Build();
         StartWatching();
-        ConfigWriter.Written += OnWritten;
     }
 
     public ConfigEditorOptions Options { get; }
@@ -555,12 +555,6 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
         Saved?.Invoke(this, new SavedEventArgs(_savedKeys.ToList(), restart) { LastKey = field.Key });
     }
 
-    private void OnWritten(string path, string text)
-    {
-        if (Document != null && string.Equals(path, Document.Paths.UserFile, StringComparison.OrdinalIgnoreCase))
-            _lastWritten = text;
-    }
-
     private void StartWatching()
     {
         var dir = Path.GetDirectoryName(Document.Paths.UserFile)!;
@@ -604,37 +598,23 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
 
     private void ReloadFromDisk()
     {
-        if (Document == null) return;
-        string? text = null;
-        try { text = File.Exists(Document.Paths.UserFile) ? SafeFile.ReadText(Document.Paths.UserFile, "User-Datei") : null; }
-        catch (ConfigEditorException ex)
+        if (_sync == null) return;
+        var r = _sync.Reload();
+        if (r.DocumentChanged)
         {
-            // gesperrt/kein Zugriff: SafeFile hat schon ein paar Mal probiert, nicht endlos weiter
-            Info("Neu laden fehlgeschlagen: " + ex.Message);
-            return;
-        }
-        // eigenes Schreiben: nichts zu tun, außer die App hatte kurz davor auch geschrieben (steht dann schon mit drin)
-        if (text != null && text == _lastWritten && !Document.HasUnseenChanges) return;
-
-        var hadError = Document.UserFileError != null;
-        try
-        {
-            var newKeys = Document.Reload();
             foreach (var f in _all) f.RefreshFromModel();
             RefreshFavoriteViews();
-            _lastWritten = text;
             RaiseUserFileState();
-            if (Document.UserFileError != null) return;
-            Info(hadError
-                ? "Datei ist wieder in Ordnung, neu geladen."
-                : newKeys
-                    ? "Datei wurde von außen geändert, neu geladen. Neue Einträge zeigt der Editor nach erneutem Öffnen."
-                    : "Datei wurde von außen geändert, neu geladen.");
         }
-        catch (ConfigEditorException ex)
+        var message = r.Outcome switch
         {
-            Info("Neu laden fehlgeschlagen: " + ex.Message);
-        }
+            ReloadOutcome.Failed => "Neu laden fehlgeschlagen: " + r.Error,
+            ReloadOutcome.Repaired => "Datei ist wieder in Ordnung, neu geladen.",
+            ReloadOutcome.ReloadedWithNewKeys => "Datei wurde von außen geändert, neu geladen. Neue Einträge zeigt der Editor nach erneutem Öffnen.",
+            ReloadOutcome.Reloaded => "Datei wurde von außen geändert, neu geladen.",
+            _ => null,
+        };
+        if (message != null) Info(message);
     }
 
     internal void Info(string message)
@@ -724,7 +704,7 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        ConfigWriter.Written -= OnWritten;
+        _sync?.Dispose();
         _watcher?.Dispose();
         _watcher = null;
         _reloadTimer.Stop();
