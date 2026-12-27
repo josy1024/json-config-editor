@@ -43,6 +43,7 @@ Danach die EXE wirklich starten. Der Test öffnet beide Beispiele und die Starts
 | Bedienung, Optionen, Descriptor | [README.md](README.md) |
 | genaues Verhalten | [docs/SPEC.md](docs/SPEC.md) |
 | für wen, was nicht | [docs/PRODUCT.md](docs/PRODUCT.md) |
+| Aufbau des Codes | [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) |
 | Aussehen | [docs/DESIGN.md](docs/DESIGN.md) |
 | Sicherheit, Datenschutz | [docs/SECURITY.md](docs/SECURITY.md) |
 | was kommt | [ROADMAP.md](ROADMAP.md) |
