@@ -4,6 +4,10 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unreleased
 
+## v0.5.1 – 27.12.2026
+
+Ein Sicherheits-Fix, und das Fenster hängt nicht mehr.
+
 * Sicherheit: "JSON direkt öffnen" und "Im Texteditor öffnen" starten nie mehr ein Skript. Zeigt ein Descriptor auf eine User-Datei wie `x.cmd`, öffnet sie sich in Notepad
 * Fix: Schrieb die App einen Wert und hast du gleich danach (unter 0,3 s) einen anderen gespeichert, zeigte der Editor weiter den alten Wert der App. In der Datei stand alles richtig
 * Fix: Das Fenster hing bei gesperrter User-Datei immer wieder etwa 1 s und bei nicht erreichbaren Netzwerkpfaden noch länger. Speichern wartet jetzt nicht mehr, Pfade werden im Hintergrund geprüft
