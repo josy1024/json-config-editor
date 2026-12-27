@@ -36,7 +36,7 @@ Gemeinsame Stile liegen in [Styles.xaml](../src/JsonConfigEditor.Wpf/Themes/Styl
 * Deutsch, kurz, ohne Fachwörter. Eine Meldung sagt, was los ist und was man tun kann
 * Symbol-Knöpfe haben einen Tooltip und `AutomationProperties.Name`
 
-## Stand (0.5.0)
+## Stand (0.5.1)
 
 | Was | Stand |
 |---|---|

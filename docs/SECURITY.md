@@ -1,6 +1,6 @@
 # Sicherheit und Datenschutz
 
-Stand 27.12.2026, Version 0.5.0 und was unter "Unreleased" im [CHANGELOG](../CHANGELOG.md) steht. Aus dem Code gelesen, kein Audit.
+Stand 27.12.2026, Version 0.5.1. Aus dem Code gelesen, kein Audit.
 
 ## Was geschützt wird
 
@@ -21,7 +21,7 @@ Die Einstellungen des Anwenders, die Vorgaben der IT und der Rechner, auf dem de
 | Schreiben | von den Einstellungen nur die User-Datei, atomar, letzter guter Stand als `.bak`. Basis, Machine und Descriptor sind als Ziel gesperrt | [SPEC 7](SPEC.md#7-speichern) |
 | Kaputte Datei | wird nie überschrieben | [SPEC 7](SPEC.md#7-speichern) |
 | Eingaben | höchstens 5 MB, keine Binärdateien, ungültige Zeichen im Pfad werden abgelehnt | [SPEC 8b](SPEC.md#8b-robustheit) |
-| Datei im Texteditor öffnen | nur `.json` und `.log` öffnet das Standardprogramm, alles andere Notepad. Ein Skript wird nie gestartet (nach 0.5.0) | [SPEC 8b](SPEC.md#8b-robustheit) |
+| Datei im Texteditor öffnen | nur `.json` und `.log` öffnet das Standardprogramm, alles andere Notepad. Ein Skript wird nie gestartet (ab 0.5.1) | [SPEC 8b](SPEC.md#8b-robustheit) |
 | Zweiter Aufruf | die Named Pipe nimmt nur denselben Windows-Benutzer an. Sie kann zu einem Abschnitt springen und suchen, aber keinen Wert ändern | [SPEC 8b](SPEC.md#8b-robustheit) |
 | Download | `SHA256SUMS.txt` an jedem Release, Apps prüfen den Hash vor dem Start | [EINBINDEN](EINBINDEN.md#version-festlegen-und-laden) |
 | Abhängigkeiten | die ausgelieferte EXE nutzt keine fremden NuGet-Pakete, nur .NET. xUnit steckt nur in den Tests | `Directory.Packages.props` |
