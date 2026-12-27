@@ -16,6 +16,8 @@ public sealed class FieldViewModel : ObservableObject
     private string _text = "";
     private string? _error;
     private PathCheckResult? _pathCheck;
+    private int _pathCheckRun;
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _isVisible = true;
 
     // Prüfen, Speichern, Merken bei gesperrter Datei: steht in Core, hier laufen nur die Timer dazu
@@ -29,7 +31,7 @@ public sealed class FieldViewModel : ObservableObject
         _edit = new FieldEdit(owner.Document, field);
         _commitTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _commitTimer.Tick += (_, _) => FlushPending();
-        _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _retryTimer = new DispatcherTimer();
         _retryTimer.Tick += (_, _) => { _retryTimer.Stop(); AfterSave(_edit.Retry()); };
         ResetCommand = new RelayCommand(Reset, () => CanReset);
         ToggleFavoriteCommand = new RelayCommand(() => _owner.ToggleFavorite(this), () => CanToggleFavorite);
@@ -314,11 +316,12 @@ public sealed class FieldViewModel : ObservableObject
     }
 
     /// <summary>Beim Verlassen des Felds sofort speichern.</summary>
-    public void FlushPending()
+    /// <param name="wait">Fenster schließt: bei gesperrter Datei kurz warten statt später nochmal zu versuchen.</param>
+    public void FlushPending(bool wait = false)
     {
         _commitTimer.Stop();
         if (!_edit.IsPending) _retryTimer.Stop(); // gemerkter Wert: Flush versucht es jetzt gleich
-        AfterSave(_edit.Flush());
+        AfterSave(_edit.Flush(wait));
     }
 
     /// <summary>Ergebnis eines Speicherversuchs anzeigen und den Timer für den nächsten stellen.</summary>
@@ -327,7 +330,11 @@ public sealed class FieldViewModel : ObservableObject
         if (outcome == SaveOutcome.Nothing) return;
         Error = _edit.Error;
         if (outcome is SaveOutcome.Saved or SaveOutcome.Rejected) _retryTimer.Stop();
-        else if (outcome == SaveOutcome.RetryLater) _retryTimer.Start();
+        else if (outcome == SaveOutcome.RetryLater)
+        {
+            _retryTimer.Interval = _edit.RetryDelay;
+            _retryTimer.Start();
+        }
         if (outcome == SaveOutcome.Saved) _owner.OnFieldSaved(this);
         CheckPath();
         if (outcome != SaveOutcome.Invalid) RaiseState();
@@ -416,7 +423,33 @@ public sealed class FieldViewModel : ObservableObject
     {
         if (!IsPath) return;
         var baseDir = Path.GetDirectoryName(_owner.Document.Paths.BaseFile);
-        _pathCheck = PathChecker.Check(Field, _text, baseDir);
+        var text = _text;
+        var run = ++_pathCheckRun;
+        // im Hintergrund: ein nicht erreichbarer Netzwerkpfad hält sonst das Fenster an
+        var check = Task.Run(() =>
+        {
+            try { return PathChecker.Check(Field, text, baseDir); }
+            catch (Exception ex)
+            {
+                Log.Error($"{Key}: Pfad nicht geprüft", ex);
+                return null;
+            }
+        });
+        if (check.Wait(50)) // Normalfall lokal: sofort da, die Karte flackert nicht
+        {
+            ShowPathCheck(check.Result);
+            return;
+        }
+        ShowPathCheck(null);
+        check.ContinueWith(t => _dispatcher.BeginInvoke(() =>
+        {
+            if (run == _pathCheckRun) ShowPathCheck(t.Result); // sonst wurde inzwischen etwas anderes geprüft
+        }), TaskScheduler.Default);
+    }
+
+    private void ShowPathCheck(PathCheckResult? result)
+    {
+        _pathCheck = result;
         OnPropertyChanged(nameof(PathStatus));
         OnPropertyChanged(nameof(ExpandedPath));
         OnPropertyChanged(nameof(PathOk));

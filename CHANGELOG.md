@@ -6,6 +6,7 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 * Sicherheit: "JSON direkt öffnen" und "Im Texteditor öffnen" starten nie mehr ein Skript. Zeigt ein Descriptor auf eine User-Datei wie `x.cmd`, öffnet sie sich in Notepad
 * Fix: Schrieb die App einen Wert und hast du gleich danach (unter 0,3 s) einen anderen gespeichert, zeigte der Editor weiter den alten Wert der App. In der Datei stand alles richtig
+* Fix: Das Fenster hing bei gesperrter User-Datei immer wieder etwa 1 s und bei nicht erreichbaren Netzwerkpfaden noch länger. Speichern wartet jetzt nicht mehr, Pfade werden im Hintergrund geprüft
 * README: neuer Abschnitt "Sicherheit und Daten". Wichtig: "Kopieren" in den Debug-Infos (F3) nimmt den Inhalt der User-Datei mit
 * README: aktuelles Bild, Dropdowns bei den Funktionen, Verweise auf Produkt und Roadmap
 * Doku: [für wen der Editor ist](docs/PRODUCT.md), [Design](docs/DESIGN.md), [Roadmap](ROADMAP.md) und [Release-Ablauf](RELEASING.md) neu, SPEC auf dem Stand von v0.5.0

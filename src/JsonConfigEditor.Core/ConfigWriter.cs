@@ -12,7 +12,10 @@ public static class ConfigWriter
     /// <summary>Wird nach jedem erfolgreichen Schreiben gesetzt, damit ein FileSystemWatcher das eigene Schreiben erkennt.</summary>
     public static event Action<string, string>? Written;
 
-    public static void Set(ConfigDocument doc, string key, JsonNode? value)
+    public static void Set(ConfigDocument doc, string key, JsonNode? value) => Set(doc, key, value, wait: true);
+
+    /// <param name="wait">false = nur ein Versuch, bei gesperrter Datei sofort Fehler statt bis zu 2 s zu warten.</param>
+    internal static void Set(ConfigDocument doc, string key, JsonNode? value, bool wait)
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field);
@@ -23,13 +26,13 @@ public static class ConfigWriter
                     ?? throw new InvalidOperationException($"{field.Key}: {value?.ToJsonString() ?? "null"} steht nicht in der Auswahl ({string.Join(", ", field.Options.Select(o => o.ValueText))}).");
         }
 
-        var (root, before) = ReadUser(doc);
+        var (root, before) = ReadUser(doc, wait);
         var isDefault = field.HasDefault && JsonText.ValuesEqual(value, field.DefaultValue);
         if (isDefault)
             JsonText.RemovePath(root, field.Key);
         else
             JsonText.SetPath(root, field.Key, value?.DeepClone());
-        Save(doc, root, before);
+        Save(doc, root, before, wait);
 
         field.HasUser = !isDefault;
         field.UserValue = isDefault ? null : value?.DeepClone();
@@ -191,29 +194,30 @@ public static class ConfigWriter
     }
 
     /// <summary>User-Datei frisch von Platte: was die App inzwischen reingeschrieben hat, bleibt. Text = Stand vorher (gültig), null wenn neu.</summary>
-    private static (JsonObject Root, string? Text) ReadUser(ConfigDocument doc)
+    private static (JsonObject Root, string? Text) ReadUser(ConfigDocument doc, bool wait = true)
     {
         var path = doc.Paths.UserFile;
         if (!File.Exists(path)) return (JsonText.NewObject(), null);
-        var text = ConfigDocument.ReadText(path, "User-Datei");
+        var text = SafeFile.ReadText(path, "User-Datei", out _, ExitCodes.BrokenFile, wait ? 4 : 1);
         return (JsonText.ParseObject(text, $"User-Datei {path}"), text);
     }
 
-    private static void Save(ConfigDocument doc, JsonObject root, string? before)
+    private static void Save(ConfigDocument doc, JsonObject root, string? before, bool wait = true)
     {
+        var attempts = wait ? 10 : 1;
         var path = doc.Paths.UserFile;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var text = JsonText.Serialize(root);
         if (!string.IsNullOrWhiteSpace(before) && before != text)
         {
             // letzter gültiger Stand, für "Wiederherstellen", falls die Datei später kaputtgeht (Handarbeit, halbes Schreiben der App)
-            try { AtomicFile.WriteAllText(doc.LastGoodFile, before); }
+            try { AtomicFile.WriteAllText(doc.LastGoodFile, before, attempts); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.Warn($"Sicherung {doc.LastGoodFile} nicht geschrieben: {ex.Message}"); // Speichern selbst soll daran nicht scheitern
             }
         }
-        AtomicFile.WriteAllText(path, text);
+        AtomicFile.WriteAllText(path, text, attempts);
         doc.OnUserFileSaved(before, text);
         Written?.Invoke(path, text);
     }

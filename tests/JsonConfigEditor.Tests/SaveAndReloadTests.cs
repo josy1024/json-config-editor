@@ -16,9 +16,9 @@ public class SaveAndReloadTests
     /// <summary>Datei so offen halten, dass sie weder gelesen noch ersetzt werden kann.</summary>
     private static FileStream Lock(TempDir t) => new(t.User, FileMode.Open, FileAccess.Read, FileShare.None);
 
-    private static FieldEdit Edit(ConfigDocument doc, string key, int maxRetries = FieldEdit.DefaultMaxRetries)
+    private static FieldEdit Edit(ConfigDocument doc, string key, int maxRetries = FieldEdit.DefaultMaxRetries, int quickRetries = 0)
     {
-        var edit = new FieldEdit(doc, doc.Find(key)!, maxRetries);
+        var edit = new FieldEdit(doc, doc.Find(key)!, maxRetries, quickRetries);
         edit.Load();
         return edit;
     }
@@ -89,6 +89,54 @@ public class SaveAndReloadTests
         Assert.True(edit.HasUnsaved);
         Assert.Equal(SaveOutcome.Saved, edit.Flush());
         Assert.False((bool)JsonNode.Parse(t.UserText)!["Live"]!["Enabled"]!);
+    }
+
+    [Fact]
+    public void Erst_schnelle_Versuche_ohne_Meldung_dann_alle_3_Sekunden()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}");
+        var edit = Edit(t.Load(), "Live:Model", quickRetries: 2);
+
+        using (Lock(t))
+        {
+            edit.SetText("neu.bin");
+            Assert.Equal(SaveOutcome.RetryLater, edit.Flush());
+            Assert.Equal((100.0, null), (edit.RetryDelay.TotalMilliseconds, edit.Error));
+            Assert.True(edit.HasUnsaved);
+            Assert.Equal(SaveOutcome.RetryLater, edit.Retry());
+            Assert.Equal((200.0, null), (edit.RetryDelay.TotalMilliseconds, edit.Error));
+            Assert.Equal(SaveOutcome.RetryLater, edit.Retry());
+            Assert.Equal(3, edit.RetryDelay.TotalSeconds);
+            Assert.NotNull(edit.Error);
+        }
+        Assert.Equal(SaveOutcome.Saved, edit.Retry());
+    }
+
+    /// <summary>Lesen geht, Ersetzen nicht: der lange Fall mit bis zu 10 Versuchen beim Umbenennen.</summary>
+    [Fact]
+    public void Automatisches_Speichern_wartet_nicht_auf_die_gesperrte_Datei()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}");
+        var edit = Edit(t.Load(), "Live:Model", quickRetries: 5);
+        using var hold = new FileStream(t.User, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        edit.SetText("neu.bin");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(SaveOutcome.RetryLater, edit.Flush());
+        Assert.True(sw.ElapsedMilliseconds < 500, $"{sw.ElapsedMilliseconds} ms"); // mit Warten mindestens 900 ms
+    }
+
+    [Fact]
+    public async Task Beim_Schliessen_wird_auf_die_Datei_gewartet()
+    {
+        using var t = new TempDir().WithBase(Base).WithUser("{}");
+        var edit = Edit(t.Load(), "Live:Model", quickRetries: 5);
+        var hold = new FileStream(t.User, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        edit.SetText("neu.bin");
+        var release = Task.Run(async () => { await Task.Delay(150); hold.Dispose(); });
+        Assert.Equal(SaveOutcome.Saved, edit.Flush(wait: true));
+        await release;
     }
 
     [Fact]
