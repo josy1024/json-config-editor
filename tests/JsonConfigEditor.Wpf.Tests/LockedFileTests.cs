@@ -72,14 +72,14 @@ public class LockedFileTests
         var field = Field(vm, "A:List");
         using (Lock(t))
         {
-            field.ListItems[0].DownCommand.Execute(null);
+            field.ListField.Items[0].DownCommand.Execute(null);
             Assert.False(field.HasError);
-            Assert.False(field.ListItems[0].CanDown); // solange es läuft, kein zweiter Klick auf eine alte Zeile
+            Assert.False(field.ListField.Items[0].CanDown); // solange es läuft, kein zweiter Klick auf eine alte Zeile
         }
-        PumpUntil(() => field.ListItems[0].Label == "b");
-        Assert.Equal(["b", "a", "c"], field.ListItems.Select(i => i.Label));
-        Assert.Equal(1, field.SelectedListIndex);
-        Assert.True(field.ListItems[0].CanDown);
+        PumpUntil(() => field.ListField.Items[0].Label == "b");
+        Assert.Equal(["b", "a", "c"], field.ListField.Items.Select(i => i.Label));
+        Assert.Equal(1, field.ListField.SelectedIndex);
+        Assert.True(field.ListField.Items[0].CanDown);
     }
 
     [Fact]

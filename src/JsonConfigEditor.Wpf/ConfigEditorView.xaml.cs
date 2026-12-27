@@ -222,7 +222,7 @@ public partial class ConfigEditorView : UserControl, IDisposable
     /// <summary>Bei gesperrter Datei klappt das Verschieben erst etwas später, der Fokus geht dann mit.</summary>
     private void FollowMovedRow(ListBox list)
     {
-        if (list.DataContext is FieldViewModel f) f.ListItemMoved = () => FocusSelectedRow(list);
+        if (list.DataContext is FieldViewModel f) f.ListField.Moved = () => FocusSelectedRow(list);
     }
 
     private void FocusSelectedRow(ListBox list) =>
