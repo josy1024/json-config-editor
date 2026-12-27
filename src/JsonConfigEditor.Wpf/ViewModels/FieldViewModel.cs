@@ -1,10 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Windows.Input;
 using System.Windows.Threading;
 using JsonConfigEditor.Core;
-using Microsoft.Win32;
 
 namespace JsonConfigEditor.Wpf.ViewModels;
 
@@ -15,14 +13,13 @@ public sealed class FieldViewModel : ObservableObject
     private readonly DispatcherTimer _commitTimer;
     private string _text = "";
     private string? _error;
-    private PathCheckResult? _pathCheck;
-    private int _pathCheckRun;
-    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _isVisible = true;
 
     // Prüfen, Speichern, Merken bei gesperrter Datei: steht in Core, hier laufen nur die Timer dazu
     private readonly FieldEdit _edit;
     private readonly DispatcherTimer _retryTimer;
+    // Zurücksetzen, das auf die gesperrte Datei wartet
+    private readonly RetryingAction _reset = new();
 
     public FieldViewModel(ConfigField field, EditorViewModel owner) : this(field, (IFieldHost)owner) { }
 
@@ -37,14 +34,19 @@ public sealed class FieldViewModel : ObservableObject
         _retryTimer.Tick += (_, _) => { _retryTimer.Stop(); AfterSave(_edit.Retry()); };
         ResetCommand = new RelayCommand(Reset, () => CanReset);
         ToggleFavoriteCommand = new RelayCommand(() => _owner.ToggleFavorite(this), () => CanToggleFavorite);
-        BrowseCommand = new RelayCommand(Browse, () => CanEdit);
         OpenInEditorCommand = new RelayCommand(() => _owner.OpenUserFile());
-        OpenFolderCommand = new RelayCommand(OpenFolder, () => ResolvedPath != null);
-        CopyPathCommand = new RelayCommand(CopyPath, () => ResolvedPath != null);
+        PathField = new PathFieldViewModel(field, owner, () => _text, path => { Text = path; FlushPending(); });
+        OptionField = new OptionFieldViewModel(field, () => CanEdit, () => _edit.HasUnsaved ? _edit.Unsaved : Field.EffectiveValue, SaveNow);
+        ListField = new ListFieldViewModel(field, owner, () => { Error = null; _owner.OnFieldSaved(this); RaiseState(); }, message => Error = message);
         LoadFromModel();
     }
 
     public ConfigField Field { get; }
+    // Je Feldart ein eigener Teil. Es gibt immer alle, sichtbar ist der passende (IsPath, IsOptions, IsList)
+    public PathFieldViewModel PathField { get; }
+    public OptionFieldViewModel OptionField { get; }
+    public ListFieldViewModel ListField { get; }
+
     public string Key => Field.Key;
     public string Label => Field.Label;
     public string? Description => Field.Description;
@@ -62,6 +64,7 @@ public sealed class FieldViewModel : ObservableObject
     public bool IsNumber => Field.Kind is FieldKind.Int or FieldKind.Number && !IsOptions;
     public bool IsText => Field.Kind == FieldKind.String && !IsOptions;
     public bool IsPath => Field.Kind == FieldKind.Path && !IsOptions;
+    public bool IsList => Field.Kind == FieldKind.Array;
     public bool IsArray => Field.Kind is FieldKind.Array or FieldKind.Object;
 
     public bool IsLocked => Field.IsLocked;
@@ -113,8 +116,15 @@ public sealed class FieldViewModel : ObservableObject
         set
         {
             if (value == BoolValue || !CanEdit) return;
-            AfterSave(_edit.Save(JsonValue.Create(value)));
+            SaveNow(JsonValue.Create(value));
         }
+    }
+
+    /// <summary>Schalter und Dropdown speichern sofort, ohne Pause wie beim Tippen.</summary>
+    private void SaveNow(JsonNode value)
+    {
+        _reset.Cancel(); // neue Eingabe gewinnt gegen ein wartendes Zurücksetzen
+        AfterSave(_edit.Save(value));
     }
 
     public string Text
@@ -124,111 +134,12 @@ public sealed class FieldViewModel : ObservableObject
         {
             if (!Set(ref _text, value)) return;
             if (!CanEdit) return;
+            _reset.Cancel();
             _commitTimer.Stop();
             if (_edit.SetText(value)) _commitTimer.Start();
             Error = _edit.Error;
             OnPropertyChanged(nameof(InfoText));
         }
-    }
-
-    public string ArraySummary => Field.ArrayCount == 0 ? "Keine Einträge" : Field.ArrayCount == 1 ? "1 Eintrag" : $"{Field.ArrayCount} Einträge";
-
-    // ---------------------------------------------------------------- Auswahl
-
-    public System.Collections.ObjectModel.ObservableCollection<OptionItemViewModel> OptionItems { get; } = [];
-
-    private OptionItemViewModel? _selectedOptionItem;
-    /// <summary>Gewählter Eintrag. Setzen durch den User speichert sofort.</summary>
-    public OptionItemViewModel? SelectedOptionItem
-    {
-        get => _selectedOptionItem;
-        set
-        {
-            if (value == null || ReferenceEquals(value, _selectedOptionItem)) return;
-            if (value.Option == null || !CanEdit) { OnPropertyChanged(); return; } // ⚠-Eintrag ist nicht wählbar
-            _selectedOptionItem = value;
-            OnPropertyChanged();
-            AfterSave(_edit.Save(value.Option.Value.DeepClone()));
-            LoadOptions(); // ⚠-Eintrag verschwindet, sobald etwas Gültiges gewählt ist
-        }
-    }
-
-    public bool HasUnknownOption => IsOptions && OptionItems.Any(o => o.Option == null);
-    public string? OptionValueToolTip => _selectedOptionItem is { } s ? $"Wert in der Datei: {s.ValueText}" : null;
-
-    private void LoadOptions()
-    {
-        if (!IsOptions) return;
-        // noch nicht gespeichert (Retry läuft): den gewollten Wert zeigen
-        var current = _edit.HasUnsaved ? _edit.Unsaved : Field.EffectiveValue;
-        var selected = Field.OptionFor(current);
-        OptionItems.Clear();
-        if (current is not null && selected is null)
-            OptionItems.Add(new OptionItemViewModel(null, $"⚠ {OptionText(current)} (unbekannt)", "Steht nicht in der Auswahl. Die App nimmt vermutlich ihren Standard.", OptionText(current)));
-        foreach (var o in Field.Options) OptionItems.Add(new OptionItemViewModel(o, o.Label, o.Description, o.ValueText));
-        _selectedOptionItem = selected != null ? OptionItems.First(i => i.Option == selected) : OptionItems.FirstOrDefault(i => i.Option == null);
-        OnPropertyChanged(nameof(SelectedOptionItem));
-        OnPropertyChanged(nameof(HasUnknownOption));
-        OnPropertyChanged(nameof(OptionValueToolTip));
-    }
-
-    private static string OptionText(JsonNode n) =>
-        n is JsonValue v && v.TryGetValue<string>(out var s) ? s : n.ToJsonString();
-
-    // ---------------------------------------------------------------- Liste
-
-    public bool IsList => Field.Kind == FieldKind.Array;
-    public bool HasListItems => IsList && ListItems.Count > 0;
-    public bool CanReorder => Field.CanReorder && !_owner.IsReadOnly && _owner.Document.UserFileError == null;
-    public System.Collections.ObjectModel.ObservableCollection<ListItemViewModel> ListItems { get; } = [];
-
-    private int _selectedListIndex = -1;
-    public int SelectedListIndex
-    {
-        get => _selectedListIndex;
-        set => Set(ref _selectedListIndex, value);
-    }
-
-    private void LoadList()
-    {
-        if (!IsList) return;
-        var items = ConfigList.Items(Field);
-        ListItems.Clear();
-        foreach (var item in items) ListItems.Add(new ListItemViewModel(this, item, items.Count));
-        OnPropertyChanged(nameof(HasListItems));
-        OnPropertyChanged(nameof(ArraySummary));
-        OnPropertyChanged(nameof(CanReorder));
-    }
-
-    /// <summary>Eintrag um <paramref name="delta"/> verschieben. true = verschoben (Fokus wandert mit).</summary>
-    internal bool Move(ListItemViewModel row, int delta)
-    {
-        if (!CanReorder) return false;
-        var to = row.Index + delta;
-        if (to < 0 || to >= ListItems.Count) return false;
-        try
-        {
-            ConfigWriter.MoveItem(_owner.Document, Key, row.Index, row.Item.Node, delta);
-            Error = null;
-            LoadList();
-            _owner.OnFieldSaved(this);
-            RaiseState();
-            SelectedListIndex = to; // Auswahl und Fokus wandern mit (View setzt den Fokus)
-            return true;
-        }
-        catch (ListChangedException ex)
-        {
-            Log.Warn(ex.Message);
-            _owner.ReloadNow();
-            Error = "Liste wurde inzwischen geändert und neu geladen, bitte nochmal.";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ConfigEditorException or IOException or UnauthorizedAccessException)
-        {
-            // gesperrte Datei: kein Retry, der Klick ist schnell wiederholt und die Liste bleibt, wie sie in der Datei steht
-            Error = "Nicht verschoben: " + ex.Message;
-            Log.Warn($"{Key} nicht verschoben ({_owner.Document.Paths.UserFile}): {ex.Message}");
-        }
-        return false;
     }
 
     public string? Error
@@ -254,14 +165,6 @@ public sealed class FieldViewModel : ObservableObject
         }
     }
 
-    public string? PathStatus => _pathCheck?.Message;
-    public string? ExpandedPath =>
-        _pathCheck?.Expanded is { } e && !string.Equals(e, _text, StringComparison.OrdinalIgnoreCase) ? e : null;
-    public bool PathOk => _pathCheck?.Severity == PathSeverity.Ok;
-    public bool PathWarning => _pathCheck?.Severity == PathSeverity.Warning;
-    public bool PathError => _pathCheck?.Severity == PathSeverity.Error;
-    public bool HasPathStatus => IsPath && _pathCheck != null && _pathCheck.Severity != PathSeverity.Info;
-
     public bool IsVisible
     {
         get => _isVisible;
@@ -270,19 +173,7 @@ public sealed class FieldViewModel : ObservableObject
 
     public ICommand ResetCommand { get; }
     public ICommand ToggleFavoriteCommand { get; }
-    public ICommand BrowseCommand { get; }
     public ICommand OpenInEditorCommand { get; }
-    /// <summary>Pfadfeld: Ordner im Explorer öffnen (bei Dateien: Ordner mit markierter Datei).</summary>
-    public ICommand OpenFolderCommand { get; }
-    public ICommand CopyPathCommand { get; }
-
-    /// <summary>Wirksamer Pfad (Umgebungsvariablen und relativ aufgelöst), null wenn leer.</summary>
-    public string? ResolvedPath => !IsPath ? null
-        : _pathCheck?.Expanded is { Length: > 0 } e ? e
-        : string.IsNullOrWhiteSpace(_text) ? null
-        : Environment.ExpandEnvironmentVariables(_text.Trim());
-
-    public string OpenFolderTooltip => Field.PathKind == PathKind.File ? "Ordner öffnen, Datei markieren" : "Ordner öffnen";
 
     // ---------------------------------------------------------------- Ablauf
 
@@ -293,9 +184,9 @@ public sealed class FieldViewModel : ObservableObject
         _retryTimer.Stop();
         _text = _edit.Load();
         _error = null;
-        CheckPath();
-        LoadList();
-        LoadOptions();
+        PathField.Check();
+        ListField.Load();
+        OptionField.Load();
         OnAllChanged();
     }
 
@@ -306,7 +197,7 @@ public sealed class FieldViewModel : ObservableObject
     }
 
     /// <summary>Wert eingegeben, aber noch nicht in der Datei (Speichern schlug fehl, neuer Versuch läuft).</summary>
-    public bool HasUnsaved => _edit.HasUnsaved;
+    public bool HasUnsaved => _edit.HasUnsaved || _reset.IsWaiting || ListField.IsMoving;
 
     internal void RefreshFavoriteState()
     {
@@ -324,6 +215,9 @@ public sealed class FieldViewModel : ObservableObject
         _commitTimer.Stop();
         if (!_edit.IsPending) _retryTimer.Stop(); // gemerkter Wert: Flush versucht es jetzt gleich
         AfterSave(_edit.Flush(wait));
+        if (!wait) return;
+        _reset.Flush();
+        ListField.Flush();
     }
 
     /// <summary>Ergebnis eines Speicherversuchs anzeigen und den Timer für den nächsten stellen.</summary>
@@ -338,126 +232,28 @@ public sealed class FieldViewModel : ObservableObject
             _retryTimer.Start();
         }
         if (outcome == SaveOutcome.Saved) _owner.OnFieldSaved(this);
-        CheckPath();
+        PathField.Check();
         if (outcome != SaveOutcome.Invalid) RaiseState();
     }
 
     private void Reset()
     {
-        try
-        {
-            ConfigWriter.Reset(_owner.Document, Key);
-            _owner.OnFieldSaved(this);
-            LoadFromModel();
-        }
-        catch (Exception ex) when (ex is ConfigEditorException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            Error = "Nicht zurückgesetzt: " + ex.Message;
-            Log.Warn($"{Key} nicht zurückgesetzt: {ex.Message}");
-        }
-    }
-
-    private void Browse()
-    {
-        var current = _pathCheck?.Expanded ?? Environment.ExpandEnvironmentVariables(_text);
-        if (Field.PathKind == PathKind.Folder)
-        {
-            var dlg = new OpenFolderDialog { Title = Label, Multiselect = false };
-            if (Directory.Exists(current)) dlg.InitialDirectory = current;
-            if (dlg.ShowDialog() == true) ApplyBrowsed(dlg.FolderName);
-        }
-        else
-        {
-            var dlg = new OpenFileDialog { Title = Label, CheckFileExists = Field.MustExist };
-            var dir = Path.GetDirectoryName(current);
-            if (dir != null && Directory.Exists(dir)) dlg.InitialDirectory = dir;
-            if (dlg.ShowDialog() == true) ApplyBrowsed(dlg.FileName);
-        }
-    }
-
-    private void OpenFolder()
-    {
-        if (ResolvedPath is not { } path) return;
-        try
-        {
-            if (Field.PathKind == PathKind.File && File.Exists(path))
+        // Ein getippter, noch nicht gespeicherter Wert darf nicht nach dem Zurücksetzen in die Datei
+        _commitTimer.Stop();
+        _retryTimer.Stop();
+        _reset.Start(
+            wait => ConfigWriter.Reset(_owner.Document, Key, wait),
+            () =>
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-                return;
-            }
-            var wanted = Field.PathKind == PathKind.File || File.Exists(path) ? Path.GetDirectoryName(path) : path;
-            // Ordner gibt's (noch) nicht: nächsten vorhandenen darüber öffnen
-            var dir = wanted;
-            while (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) dir = Path.GetDirectoryName(dir);
-            if (string.IsNullOrEmpty(dir))
+                _owner.OnFieldSaved(this);
+                LoadFromModel();
+            },
+            ex =>
             {
-                _owner.Info($"{wanted} gibt's nicht.");
-                return;
-            }
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
-            if (!string.Equals(dir, wanted, StringComparison.OrdinalIgnoreCase))
-                _owner.Info($"{wanted} gibt's noch nicht, geöffnet: {dir}");
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or ArgumentException or InvalidOperationException)
-        {
-            _owner.Info("Ordner nicht zu öffnen: " + ex.Message);
-        }
-    }
-
-    private void CopyPath()
-    {
-        if (ResolvedPath is not { } path) return;
-        try
-        {
-            System.Windows.Clipboard.SetText(path);
-            _owner.Info("Pfad kopiert: " + path);
-        }
-        catch (System.Runtime.InteropServices.ExternalException ex) { _owner.Info("Zwischenablage gerade belegt: " + ex.Message); }
-    }
-
-    private void ApplyBrowsed(string path)
-    {
-        Text = path;
-        FlushPending();
-    }
-
-    private void CheckPath()
-    {
-        if (!IsPath) return;
-        var baseDir = Path.GetDirectoryName(_owner.Document.Paths.BaseFile);
-        var text = _text;
-        var run = ++_pathCheckRun;
-        // im Hintergrund: ein nicht erreichbarer Netzwerkpfad hält sonst das Fenster an
-        var check = Task.Run(() =>
-        {
-            try { return PathChecker.Check(Field, text, baseDir); }
-            catch (Exception ex)
-            {
-                Log.Error($"{Key}: Pfad nicht geprüft", ex);
-                return null;
-            }
-        });
-        if (check.Wait(50)) // Normalfall lokal: sofort da, die Karte flackert nicht
-        {
-            ShowPathCheck(check.Result);
-            return;
-        }
-        ShowPathCheck(null);
-        check.ContinueWith(t => _dispatcher.BeginInvoke(() =>
-        {
-            if (run == _pathCheckRun) ShowPathCheck(t.Result); // sonst wurde inzwischen etwas anderes geprüft
-        }), TaskScheduler.Default);
-    }
-
-    private void ShowPathCheck(PathCheckResult? result)
-    {
-        _pathCheck = result;
-        OnPropertyChanged(nameof(PathStatus));
-        OnPropertyChanged(nameof(ExpandedPath));
-        OnPropertyChanged(nameof(PathOk));
-        OnPropertyChanged(nameof(PathWarning));
-        OnPropertyChanged(nameof(PathError));
-        OnPropertyChanged(nameof(HasPathStatus));
+                Error = "Nicht zurückgesetzt: " + ex.Message;
+                Log.Warn($"{Key} nicht zurückgesetzt: {ex.Message}");
+                if (_edit.HasUnsaved) _retryTimer.Start();
+            });
     }
 
     private void RaiseState()
@@ -473,49 +269,7 @@ public sealed class FieldViewModel : ObservableObject
     }
 
     /// <summary>Zeilentexte der Liste, die Suche findet auch die.</summary>
-    internal IEnumerable<string> ListLabels => ListItems.Select(i => i.Label);
+    internal IEnumerable<string> ListLabels => ListField.Items.Select(i => i.Label);
 
     public bool Matches(string search) => FieldFilter.Matches(Field, search, SectionLabel, ListLabels);
-}
-
-/// <summary>Ein Eintrag im Dropdown. Option null = unbekannter Wert aus der Datei (nur Anzeige).</summary>
-public sealed record OptionItemViewModel(ConfigOption? Option, string Label, string? Description, string ValueText)
-{
-    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
-    public bool IsUnknown => Option == null;
-}
-
-/// <summary>Eine Zeile einer Liste mit ▲ ▼.</summary>
-public sealed class ListItemViewModel
-{
-    private readonly FieldViewModel _owner;
-
-    public ListItemViewModel(FieldViewModel owner, ConfigListItem item, int count)
-    {
-        _owner = owner;
-        Item = item;
-        Count = count;
-        UpCommand = new RelayCommand(() => _owner.Move(this, -1), () => CanUp);
-        DownCommand = new RelayCommand(() => _owner.Move(this, +1), () => CanDown);
-    }
-
-    public ConfigListItem Item { get; }
-    public int Index => Item.Index;
-    public int Count { get; }
-    public string Number => $"{Index + 1}.";
-    public string Label => Item.Label;
-    public string? Detail => Item.Detail;
-    public string ToolTip => Item.ToolTip;
-    public bool CanReorder => _owner.CanReorder;
-    public bool CanUp => CanReorder && Index > 0;
-    public bool CanDown => CanReorder && Index < Count - 1;
-    public string AutomationName => $"{Label}, Position {Index + 1} von {Count}";
-    public string UpName => $"{Label} nach oben";
-    public string DownName => $"{Label} nach unten";
-
-    public System.Windows.Input.ICommand UpCommand { get; }
-    public System.Windows.Input.ICommand DownCommand { get; }
-
-    /// <summary>Alt+↑ / Alt+↓ in der Liste.</summary>
-    public bool Move(int delta) => _owner.Move(this, delta);
 }

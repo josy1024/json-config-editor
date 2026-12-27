@@ -1,12 +1,35 @@
+using System.Reflection;
+
 namespace JsonConfigEditor.Core;
 
-/// <summary>Überträgt einen Eintrag aus dem Descriptor auf das Feld. Neue Attribute kommen hier dazu.</summary>
+/// <summary>
+/// Überträgt einen Eintrag aus dem Descriptor auf das Feld. Ein einfaches Attribut braucht hier nichts: Gleicher Name und
+/// gleicher Typ in <see cref="FieldDescriptor"/> und <see cref="ConfigField"/> reicht. Nur was mehr tut, steht in <see cref="Special"/>.
+/// </summary>
 internal static class DescriptorApplier
 {
+    /// <summary>Attribute mit eigener Regel weiter unten.</summary>
+    internal static readonly string[] Special =
+        [nameof(FieldDescriptor.Type), nameof(FieldDescriptor.PathKind), nameof(FieldDescriptor.RelativeTo), nameof(FieldDescriptor.Options), nameof(FieldDescriptor.List)];
+
+    /// <summary>Einfache Attribute: Wert übernehmen, wenn er im Descriptor steht.</summary>
+    internal static readonly IReadOnlyList<(PropertyInfo From, PropertyInfo To)> Simple =
+    [
+        .. from source in typeof(FieldDescriptor).GetProperties()
+           where !Special.Contains(source.Name)
+           let target = typeof(ConfigField).GetProperty(source.Name)
+           where target is { CanWrite: true } && Plain(source.PropertyType) == Plain(target.PropertyType)
+           select (source, target),
+    ];
+
+    private static Type Plain(Type type) => Nullable.GetUnderlyingType(type) ?? type;
+
     public static void Apply(ConfigField f, FieldDescriptor fd, List<string> warnings)
     {
-        f.Label = fd.Label ?? f.Label;
-        f.Description = fd.Description ?? f.Description;
+        foreach (var (from, to) in Simple)
+        {
+            if (from.GetValue(fd) is { } value) to.SetValue(f, value);
+        }
         if (fd.Type != null)
         {
             f.Kind = fd.Type.ToLowerInvariant() switch
@@ -19,18 +42,6 @@ internal static class DescriptorApplier
                 _ => Warn(warnings, f.Kind, $"Descriptor: {f.Key} hat unbekannten Typ \"{fd.Type}\"."),
             };
         }
-        f.ReadOnly = fd.ReadOnly ?? f.ReadOnly;
-        f.Hidden = fd.Hidden ?? f.Hidden;
-        f.Advanced = fd.Advanced ?? f.Advanced;
-        f.Min = fd.Min ?? f.Min;
-        f.Max = fd.Max ?? f.Max;
-        f.Unit = fd.Unit ?? f.Unit;
-        f.ZeroMeans = fd.ZeroMeans ?? f.ZeroMeans;
-        f.EmptyMeans = fd.EmptyMeans ?? f.EmptyMeans;
-        f.RestartRequired = fd.RestartRequired ?? f.RestartRequired;
-        f.MustExist = fd.MustExist ?? f.MustExist;
-        f.ExpandEnv = fd.ExpandEnv ?? f.ExpandEnv;
-        f.WarnCloudFolder = fd.WarnCloudFolder ?? f.WarnCloudFolder;
         if (fd.PathKind != null)
         {
             f.PathKind = fd.PathKind.Equals("file", StringComparison.OrdinalIgnoreCase) ? PathKind.File : PathKind.Folder;

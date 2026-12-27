@@ -36,24 +36,27 @@ public sealed class UserFileSync : IDisposable
         ConfigWriter.Written += OnWritten;
     }
 
-    public ReloadResult Reload()
+    public ReloadResult Reload() => Reload(wait: true);
+
+    /// <param name="wait">false = nicht warten. Ist eine Datei gerade gesperrt, kommt <see cref="FileBusyException"/> und nichts hat sich geändert.</param>
+    internal ReloadResult Reload(bool wait)
     {
         var path = _document.Paths.UserFile;
         try
         {
-            var text = File.Exists(path) ? SafeFile.ReadText(path, "User-Datei") : null;
+            var text = File.Exists(path) ? SafeFile.ReadText(path, "User-Datei", out _, ExitCodes.BrokenFile, wait ? 4 : 1) : null;
             // eigenes Schreiben: nichts zu tun, außer die App hatte kurz davor auch geschrieben (steht dann schon mit drin)
             if (text != null && text == _lastWritten && !_document.HasUnseenChanges) return new(ReloadOutcome.Unchanged);
 
             var hadError = _document.UserFileError != null;
-            var newKeys = _document.Reload();
+            var newKeys = _document.Reload(wait);
             _lastWritten = text;
             return new(_document.UserFileError != null ? ReloadOutcome.Broken
                 : hadError ? ReloadOutcome.Repaired
                 : newKeys ? ReloadOutcome.ReloadedWithNewKeys
                 : ReloadOutcome.Reloaded);
         }
-        catch (ConfigEditorException ex)
+        catch (ConfigEditorException ex) when (wait || ex is not FileBusyException)
         {
             // gesperrt/kein Zugriff: SafeFile hat schon ein paar Mal probiert, nicht endlos weiter
             return new(ReloadOutcome.Failed, ex.Message);

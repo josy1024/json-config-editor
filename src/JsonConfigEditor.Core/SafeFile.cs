@@ -64,6 +64,10 @@ public static class SafeFile
             }
         }
         catch (ConfigEditorException) { throw; }
+        catch (Exception ex) when (FileBusyException.IsLock(ex))
+        {
+            throw new FileBusyException($"{what} {path} nicht lesbar: {ex.Message}", exitCode, ex);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
             throw new ConfigEditorException($"{what} {path} nicht lesbar: {ex.Message}", exitCode, ex);

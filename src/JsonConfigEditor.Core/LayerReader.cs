@@ -34,12 +34,13 @@ internal sealed record Layers(Layer Base, Layer Machine, Layer Locked, Layer Use
 /// <summary>Liest Basis-, Machine- und User-Datei. Der einzige Teil des Ladens, der auf die Platte geht.</summary>
 internal static class LayerReader
 {
-    public static Layers Read(ConfigPaths paths)
+    /// <param name="wait">false = bei gesperrter Datei nicht warten, sondern <see cref="FileBusyException"/>. Dann ist nichts gelesen.</param>
+    public static Layers Read(ConfigPaths paths, bool wait = true)
     {
         if (!File.Exists(paths.BaseFile))
             throw new ConfigEditorException($"Basisdatei nicht gefunden: {paths.BaseFile}", ExitCodes.BrokenFile);
         var notes = new List<string>();
-        var baseText = ReadText(paths.BaseFile, "Basisdatei", notes);
+        var baseText = ReadText(paths.BaseFile, "Basisdatei", notes, wait);
         var baseObj = JsonText.ParseObject(baseText, $"Basisdatei {paths.BaseFile}");
         if (string.IsNullOrWhiteSpace(baseText))
             notes.Add($"Basisdatei {paths.BaseFile} ist leer: es gibt keine Einstellungen zum Anzeigen.");
@@ -52,7 +53,7 @@ internal static class LayerReader
         {
             try
             {
-                var m = JsonText.ParseObject(ReadText(paths.MachineFile, "Machine-Datei", notes), $"Machine-Datei {paths.MachineFile}");
+                var m = JsonText.ParseObject(ReadText(paths.MachineFile, "Machine-Datei", notes, wait), $"Machine-Datei {paths.MachineFile}");
                 if (m["Locked"] is JsonObject l) Flatten(l, "", locked);
                 else if (m.ContainsKey("Locked"))
                     notes.Add("Machine-Datei: \"Locked\" muss ein Objekt sein (dieselbe Struktur wie die appsettings.json), die IT-Sperren werden ignoriert.");
@@ -60,7 +61,7 @@ internal static class LayerReader
                 FindShapeConflicts(baseObj, m, "", "Machine-Datei", notes, skipTopLevel: "Locked");
                 if (m["Locked"] is JsonObject l2) FindShapeConflicts(baseObj, l2, "", "Machine-Datei (Locked)", notes);
             }
-            catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when ((wait || ex is not FileBusyException) && ex is ConfigEditorException or IOException or UnauthorizedAccessException)
             {
                 machineFileError = ex.Message;
             }
@@ -73,13 +74,13 @@ internal static class LayerReader
         {
             try
             {
-                userText = ReadText(paths.UserFile, "User-Datei", notes);
+                userText = ReadText(paths.UserFile, "User-Datei", notes, wait);
                 var userRoot = JsonText.ParseObject(userText, $"User-Datei {paths.UserFile}");
                 ReadUserFavorites(userRoot, user);
                 Flatten(userRoot, "", user);
                 FindShapeConflicts(baseObj, userRoot, "", "User-Datei", notes);
             }
-            catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when ((wait || ex is not FileBusyException) && ex is ConfigEditorException or IOException or UnauthorizedAccessException)
             {
                 userFileError = ex.Message;
             }
@@ -187,9 +188,9 @@ internal static class LayerReader
         }
     }
 
-    private static string ReadText(string path, string what, List<string> notes)
+    private static string ReadText(string path, string what, List<string> notes, bool wait)
     {
-        var text = SafeFile.ReadText(path, what, out var wasAnsi);
+        var text = SafeFile.ReadText(path, what, out var wasAnsi, ExitCodes.BrokenFile, wait ? 4 : 1);
         if (wasAnsi)
         {
             notes.Add(what == "User-Datei"

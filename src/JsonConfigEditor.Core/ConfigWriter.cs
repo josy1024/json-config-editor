@@ -39,12 +39,14 @@ public static class ConfigWriter
     }
 
     /// <summary>Key aus der User-Datei nehmen, dann gilt wieder der Wert darunter.</summary>
-    public static void Reset(ConfigDocument doc, string key)
+    public static void Reset(ConfigDocument doc, string key) => Reset(doc, key, wait: true);
+
+    internal static void Reset(ConfigDocument doc, string key, bool wait)
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field);
-        var (root, before) = ReadUser(doc);
-        if (JsonText.RemovePath(root, field.Key)) Save(doc, root, before);
+        var (root, before) = ReadUser(doc, wait);
+        if (JsonText.RemovePath(root, field.Key)) Save(doc, root, before, wait);
         field.HasUser = false;
         field.UserValue = null;
     }
@@ -54,12 +56,15 @@ public static class ConfigWriter
     /// Die User-Datei wird vorher frisch gelesen; <paramref name="item"/> ist der Eintrag, wie ihn der User gesehen hat.
     /// </summary>
     /// <exception cref="ListChangedException">Die Liste hat sich inzwischen geändert und der Eintrag ist nicht mehr eindeutig zu finden.</exception>
-    public static void MoveItem(ConfigDocument doc, string key, int index, JsonNode? item, int delta)
+    public static void MoveItem(ConfigDocument doc, string key, int index, JsonNode? item, int delta) =>
+        MoveItem(doc, key, index, item, delta, wait: true);
+
+    internal static void MoveItem(ConfigDocument doc, string key, int index, JsonNode? item, int delta, bool wait)
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field, list: true);
 
-        var (root, before) = ReadUser(doc);
+        var (root, before) = ReadUser(doc, wait);
         // frischer User-Stand: die App schreibt die Liste auch selbst (neues Mikro, LastSeen)
         var hasUser = JsonText.HasPath(root, field.Key);
         field.HasUser = hasUser;
@@ -78,14 +83,16 @@ public static class ConfigWriter
         var isDefault = field.DefaultList is { } d && JsonText.ValuesEqual(list, d);
         if (isDefault) JsonText.RemovePath(root, field.Key);
         else JsonText.SetPath(root, field.Key, list.DeepClone());
-        Save(doc, root, before);
+        Save(doc, root, before, wait);
 
         field.HasUser = !isDefault;
         field.UserValue = isDefault ? null : list;
     }
 
     /// <summary>Schreibt die persönlichen Favoriten als Metadaten in die User-Datei.</summary>
-    public static void SetFavorites(ConfigDocument doc, IEnumerable<string> keys)
+    public static void SetFavorites(ConfigDocument doc, IEnumerable<string> keys) => SetFavorites(doc, keys, wait: true);
+
+    internal static void SetFavorites(ConfigDocument doc, IEnumerable<string> keys, bool wait)
     {
         if (doc.ReadOnly) throw new InvalidOperationException("Nur Ansicht: " + (doc.WriteBlockedReason ?? "--readonly"));
         if (doc.UserFileError != null)
@@ -100,7 +107,7 @@ public static class ConfigWriter
             if (seen.Add(key)) favorites.Add(key);
         }
 
-        var (root, before) = ReadUser(doc);
+        var (root, before) = ReadUser(doc, wait);
         // _jsonConfigEditor gehört dem Editor: ist es kaputt (von Hand "favorites": "x" o. ä.), wird es ersetzt.
         // Beim Lesen wurde es schon mit Hinweis ignoriert, hier also kein Grund, das Speichern scheitern zu lassen.
         if (!root.TryGetPropertyValue(ConfigDocument.EditorMetadataKey, out var metadataNode) || metadataNode is not JsonObject metadata)
@@ -117,7 +124,7 @@ public static class ConfigWriter
         var known = new JsonArray();
         foreach (var key in doc.Descriptor?.Favorites ?? []) known.Add(JsonValue.Create(key));
         metadata["descriptorFavorites"] = known;
-        Save(doc, root, before);
+        Save(doc, root, before, wait);
         doc.SetFavorites(favorites);
     }
 
@@ -194,7 +201,7 @@ public static class ConfigWriter
     }
 
     /// <summary>User-Datei frisch von Platte: was die App inzwischen reingeschrieben hat, bleibt. Text = Stand vorher (gültig), null wenn neu.</summary>
-    private static (JsonObject Root, string? Text) ReadUser(ConfigDocument doc, bool wait = true)
+    private static (JsonObject Root, string? Text) ReadUser(ConfigDocument doc, bool wait)
     {
         var path = doc.Paths.UserFile;
         if (!File.Exists(path)) return (JsonText.NewObject(), null);
@@ -202,7 +209,7 @@ public static class ConfigWriter
         return (JsonText.ParseObject(text, $"User-Datei {path}"), text);
     }
 
-    private static void Save(ConfigDocument doc, JsonObject root, string? before, bool wait = true)
+    private static void Save(ConfigDocument doc, JsonObject root, string? before, bool wait)
     {
         var attempts = wait ? 10 : 1;
         var path = doc.Paths.UserFile;

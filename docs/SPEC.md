@@ -249,7 +249,7 @@ Bedienung:
 
 * Pro Zeile ▲ und ▼. ▲ ist in der ersten, ▼ in der letzten Zeile ausgegraut.
 * Tastatur: Zeile mit ↑ ↓ auswählen, **Alt+↑ / Alt+↓** verschiebt sie. Der Fokus bleibt auf der verschobenen Zeile, auch nach einem Klick auf ▲ ▼. Screenreader: "Jabra EVOLVE LINK, Position 1 von 2", Knöpfe "Jabra EVOLVE LINK nach oben".
-* Jeder Klick speichert sofort (atomar, `.bak`). Ist die Datei gerade gesperrt, gibt es keinen automatischen neuen Versuch: Fehler am Feld, die Liste bleibt, wie sie in der Datei steht, der Klick ist schnell wiederholt.
+* Jeder Klick speichert sofort (atomar, `.bak`). Ist die Datei gerade gesperrt, 5 schnelle Versuche ohne Meldung (nach 100 bis 500 ms), ▲ ▼ sind so lange ausgegraut. Danach Fehler am Feld, die Liste bleibt, wie sie in der Datei steht.
 * Kein Drag & Drop, kein Hinzufügen oder Löschen in dieser Version. Neue Einträge legt die App an, löschen geht im Texteditor.
 
 Schreiben:
@@ -332,7 +332,7 @@ Bedienelemente:
 * **Sofort**: jede gültige Änderung wird nach ~300 ms Debounce geschrieben. Kein Speichern-Button.
 * **Atomar**: in Temp-Datei schreiben, mit `Flush(true)` auf die Platte zwingen, dann umbenennen. Schlägt etwas fehl, wird die Temp-Datei gelöscht. Beim Öffnen werden eigene `*.tmp` älter als 1 Tag weggeräumt. Ordner der User-Datei wird bei Bedarf angelegt.
 * **Letzter guter Stand**: vor jedem Speichern kommt die bisherige (gültige) Fassung nach `appsettings.local.json.bak`.
-* **Datei gesperrt**: Wert bleibt im Feld. Erst 5 schnelle Versuche (nach 100 bis 500 ms) ohne Meldung, dann mit Meldung alle 3 s (bis 20×), dann beim Verlassen des Felds. Das Fenster wartet dabei nicht, nur beim Schließen kurz. Externes Neuladen überschreibt so ein Feld nicht. Beim Schließen Rückfrage, wenn noch Werte offen sind.
+* **Datei gesperrt**: Wert bleibt im Feld. Erst 5 schnelle Versuche (nach 100 bis 500 ms) ohne Meldung, dann mit Meldung alle 3 s (bis 20×), dann beim Verlassen des Felds. Das Fenster wartet dabei nicht, nur beim Schließen kurz. Externes Neuladen überschreibt so ein Feld nicht. Beim Schließen Rückfrage, wenn noch Werte offen sind. Zurücksetzen, Liste sortieren, Favoriten und Neuladen: dieselben 5 schnellen Versuche, danach Meldung statt weiterer Versuche. Wer während eines wartenden Zurücksetzens tippt, behält seine Eingabe.
 * **Sparse**: in die User-Datei kommt ein Key nur, wenn sein Wert vom wirksamen Wert aus Base+Machine abweicht. Wird ein Wert auf den Default zurückgestellt, fliegt der Key raus. Leere Abschnitte fliegen raus.
 * **Patchen statt neu schreiben**: die User-Datei wird als `JsonNode` geladen und nur an den geänderten Stellen angefasst. Unbekannte Keys, `_`-Metadaten, Arrays und Reihenfolge bleiben erhalten. Kommentare in der User-Datei gehen beim Schreiben verloren (steht so in der Doku).
 * Zahlen werden als JSON-Zahl geschrieben, Bools als `true/false`, nie als String.

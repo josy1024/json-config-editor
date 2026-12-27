@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="JsonConfigEditor.Tests" />
+    <InternalsVisibleTo Include="JsonConfigEditor.Wpf" />
   </ItemGroup>
 </Project>

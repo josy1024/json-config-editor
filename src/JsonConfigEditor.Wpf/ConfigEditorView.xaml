@@ -23,13 +23,13 @@
 
             <!-- Rechtsklick auf ein Pfadfeld. x:Shared=False: jede Karte bekommt ihr eigenes Menü (DataContext) -->
             <ContextMenu x:Key="PathMenu" x:Shared="False">
-                <MenuItem Header="Ordner öffnen" Command="{Binding OpenFolderCommand}" FontWeight="SemiBold">
+                <MenuItem Header="Ordner öffnen" Command="{Binding PathField.OpenFolderCommand}" FontWeight="SemiBold">
                     <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE838;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Durchsuchen …" Command="{Binding BrowseCommand}">
+                <MenuItem Header="Durchsuchen …" Command="{Binding PathField.BrowseCommand}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE712;" /></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Pfad kopieren" Command="{Binding CopyPathCommand}">
+                <MenuItem Header="Pfad kopieren" Command="{Binding PathField.CopyPathCommand}">
                     <MenuItem.Icon><TextBlock Style="{StaticResource IconText}" Text="&#xE8C8;" /></MenuItem.Icon>
                 </MenuItem>
                 <Separator />
@@ -122,8 +122,8 @@
                                      Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" />
 
                             <!-- Auswahl (options): Label im Feld, im Dropdown Label + Beschreibung -->
-                            <ComboBox Width="210" ItemsSource="{Binding OptionItems}" SelectedItem="{Binding SelectedOptionItem, Mode=TwoWay}"
-                                      IsEnabled="{Binding CanEdit}" ToolTip="{Binding OptionValueToolTip}"
+                            <ComboBox Width="210" ItemsSource="{Binding OptionField.Items}" SelectedItem="{Binding OptionField.Selected, Mode=TwoWay}"
+                                      IsEnabled="{Binding CanEdit}" ToolTip="{Binding OptionField.ValueToolTip}"
                                       AutomationProperties.Name="{Binding Label}" TextSearch.TextPath="Label"
                                       Visibility="{Binding IsOptions, Converter={StaticResource BoolToVis}}">
                                 <ComboBox.ItemTemplate>
@@ -140,7 +140,7 @@
                             </ComboBox>
 
                             <StackPanel Orientation="Horizontal" Visibility="{Binding IsArray, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding ArraySummary}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                <TextBlock Text="{Binding ListField.Summary}" VerticalAlignment="Center" Margin="0,0,8,0"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Button Command="{Binding OpenInEditorCommand}" Padding="10,4"
                                         ToolTip="Einträge hinzufügen, löschen oder ändern geht im JSON (User-Datei)">
@@ -154,8 +154,8 @@
 
                         <!-- Liste: eine Zeile pro Eintrag, Nummer = Priorität, ▲ ▼ bzw. Alt+↑ ↓ zum Umsortieren -->
                         <ListBox Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0"
-                                 Visibility="{Binding HasListItems, Converter={StaticResource BoolToVis}}"
-                                 ItemsSource="{Binding ListItems}" SelectedIndex="{Binding SelectedListIndex, Mode=TwoWay}"
+                                 Visibility="{Binding ListField.HasItems, Converter={StaticResource BoolToVis}}"
+                                 ItemsSource="{Binding ListField.Items}" SelectedIndex="{Binding ListField.SelectedIndex, Mode=TwoWay}"
                                  AutomationProperties.Name="{Binding Label}"
                                  PreviewKeyDown="OnListKeyDown" ButtonBase.Click="OnListButtonClick"
                                  Background="Transparent" BorderThickness="0" Padding="0"
@@ -215,11 +215,11 @@
                                      IsEnabled="{Binding CanEdit}" LostFocus="OnFieldLostFocus" KeyDown="OnFieldKeyDown"
                                      ContextMenu="{StaticResource PathMenu}" ContextMenuService.ShowOnDisabled="True"
                                      AutomationProperties.Name="{Binding Label}" />
-                            <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,4" Command="{Binding OpenFolderCommand}"
-                                    ToolTip="{Binding OpenFolderTooltip}" AutomationProperties.Name="{Binding OpenFolderTooltip}">
+                            <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,4" Command="{Binding PathField.OpenFolderCommand}"
+                                    ToolTip="{Binding PathField.OpenFolderTooltip}" AutomationProperties.Name="{Binding PathField.OpenFolderTooltip}">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE838;" />
                             </Button>
-                            <Button Grid.Column="2" Margin="6,0,0,0" Padding="10,4" Command="{Binding BrowseCommand}"
+                            <Button Grid.Column="2" Margin="6,0,0,0" Padding="10,4" Command="{Binding PathField.BrowseCommand}"
                                     ToolTip="Durchsuchen …" AutomationProperties.Name="Durchsuchen">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE712;" />
                             </Button>
@@ -233,28 +233,28 @@
                                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="12.5"
                                            Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Visibility="{Binding HasUnknownOption, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding OptionField.HasUnknown, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="12" Margin="0,0,6,0"
                                            Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                                 <TextBlock Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
                                            Text="Wert steht nicht in der Auswahl, die App nimmt vermutlich ihren Standard. Erst eine Auswahl ändert die Datei." />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Visibility="{Binding HasPathStatus, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding PathField.HasStatus, Converter={StaticResource BoolToVis}}">
                                 <Grid Margin="0,0,6,0" VerticalAlignment="Center">
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE73E;" FontSize="12"
                                                Foreground="{DynamicResource SystemFillColorSuccessBrush}"
-                                               Visibility="{Binding PathOk, Converter={StaticResource BoolToVis}}" />
+                                               Visibility="{Binding PathField.IsOk, Converter={StaticResource BoolToVis}}" />
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xE7BA;" FontSize="12"
                                                Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                               Visibility="{Binding PathWarning, Converter={StaticResource BoolToVis}}" />
+                                               Visibility="{Binding PathField.IsWarning, Converter={StaticResource BoolToVis}}" />
                                     <TextBlock Style="{StaticResource IconText}" Text="&#xEA39;" FontSize="12"
                                                Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                               Visibility="{Binding PathError, Converter={StaticResource BoolToVis}}" />
+                                               Visibility="{Binding PathField.IsError, Converter={StaticResource BoolToVis}}" />
                                 </Grid>
-                                <TextBlock Text="{Binding PathStatus}" Style="{StaticResource SecondaryText}" />
+                                <TextBlock Text="{Binding PathField.Status}" Style="{StaticResource SecondaryText}" />
                             </StackPanel>
-                            <TextBlock Text="{Binding ExpandedPath, StringFormat=→ {0}}" Style="{StaticResource SecondaryText}"
-                                       Visibility="{Binding ExpandedPath, Converter={StaticResource NotEmptyToVis}}" />
+                            <TextBlock Text="{Binding PathField.ExpandedPath, StringFormat=→ {0}}" Style="{StaticResource SecondaryText}"
+                                       Visibility="{Binding PathField.ExpandedPath, Converter={StaticResource NotEmptyToVis}}" />
                             <TextBlock Text="{Binding InfoText}" Style="{StaticResource SecondaryText}" FontStyle="Italic"
                                        Visibility="{Binding InfoText, Converter={StaticResource NotEmptyToVis}}" />
                         </StackPanel>

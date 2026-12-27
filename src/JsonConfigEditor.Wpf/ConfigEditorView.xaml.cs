@@ -200,13 +200,16 @@ public partial class ConfigEditorView : UserControl, IDisposable
         e.Handled = true;
         var row = list.SelectedItem as ListItemViewModel
                   ?? (Keyboard.FocusedElement as FrameworkElement)?.DataContext as ListItemViewModel;
-        if (row != null && row.Move(key == Key.Up ? -1 : +1)) FocusSelectedRow(list);
+        FollowMovedRow(list);
+        row?.Move(key == Key.Up ? -1 : +1);
     }
 
     /// <summary>▲ ▼ geklickt: Fokus auf die verschobene Zeile, damit es mit der Tastatur weitergeht.</summary>
     private void OnListButtonClick(object sender, RoutedEventArgs e)
     {
-        if (sender is ListBox list) FocusSelectedRow(list);
+        if (sender is not ListBox list) return;
+        FollowMovedRow(list);
+        FocusSelectedRow(list);
     }
 
     /// <summary>Mausrad über der Liste: die Seite scrollt weiter, die Liste schluckt es nicht.</summary>
@@ -214,6 +217,12 @@ public partial class ConfigEditorView : UserControl, IDisposable
     {
         e.Handled = true;
         Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset - e.Delta);
+    }
+
+    /// <summary>Bei gesperrter Datei klappt das Verschieben erst etwas später, der Fokus geht dann mit.</summary>
+    private void FollowMovedRow(ListBox list)
+    {
+        if (list.DataContext is FieldViewModel f) f.ListField.Moved = () => FocusSelectedRow(list);
     }
 
     private void FocusSelectedRow(ListBox list) =>
