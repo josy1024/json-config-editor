@@ -34,6 +34,22 @@ public sealed partial class ConfigDocument
 
     public bool ReadOnly => Options.ReadOnly || WriteBlockedReason != null;
 
+    /// <summary>
+    /// Beim Speichern stand in der User-Datei etwas, das hier noch nicht geladen ist (die App hat gerade geschrieben).
+    /// Die Datei stimmt, die Felder sind veraltet, bis <see cref="Reload"/> läuft.
+    /// </summary>
+    public bool HasUnseenChanges { get; private set; }
+
+    /// <summary>User-Datei, wie sie zuletzt geladen oder selbst geschrieben wurde. null = gab's nicht.</summary>
+    private string? _seenUserText;
+
+    /// <summary>Nach dem Speichern. <paramref name="before"/> = Stand auf der Platte direkt davor.</summary>
+    internal void OnUserFileSaved(string? before, string text)
+    {
+        if (before != _seenUserText) HasUnseenChanges = true;
+        _seenUserText = text;
+    }
+
     private readonly List<ConfigSection> _sections = [];
     private readonly List<ConfigField> _fields = [];
     private readonly List<ConfigField> _favorites = [];
@@ -111,11 +127,13 @@ public sealed partial class ConfigDocument
 
         var user = new Layer();
         UserFileError = null;
+        _seenUserText = null;
         if (File.Exists(Paths.UserFile))
         {
             try
             {
-                var userRoot = JsonText.ParseObject(ReadText(Paths.UserFile, "User-Datei", notes), $"User-Datei {Paths.UserFile}");
+                _seenUserText = ReadText(Paths.UserFile, "User-Datei", notes);
+                var userRoot = JsonText.ParseObject(_seenUserText, $"User-Datei {Paths.UserFile}");
                 ReadUserFavorites(userRoot, user);
                 Flatten(userRoot, "", user);
                 FindShapeConflicts(baseObj, userRoot, "", "User-Datei", notes);
@@ -286,6 +304,7 @@ public sealed partial class ConfigDocument
     public bool Reload()
     {
         var layers = ReadLayers();
+        HasUnseenChanges = false;
         foreach (var f in _fields) SetValues(f, layers);
         SetFavorites(EffectiveFavorites(layers.User, Descriptor));
         var all = layers.Base.Order.Concat(layers.Machine.Order).Concat(layers.Locked.Order).Concat(layers.User.Order);

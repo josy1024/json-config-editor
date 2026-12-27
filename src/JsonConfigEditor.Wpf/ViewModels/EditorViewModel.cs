@@ -614,7 +614,8 @@ public sealed class EditorViewModel : ObservableObject, IDisposable
             Info("Neu laden fehlgeschlagen: " + ex.Message);
             return;
         }
-        if (text != null && text == _lastWritten) return;
+        // eigenes Schreiben: nichts zu tun, außer die App hatte kurz davor auch geschrieben (steht dann schon mit drin)
+        if (text != null && text == _lastWritten && !Document.HasUnseenChanges) return;
 
         var hadError = Document.UserFileError != null;
         try
