@@ -4,8 +4,6 @@ Wie der Editor aussieht und was vor einer Änderung zu prüfen ist. Was die Teil
 
 ![Editor mit der Beispiel-App](Screenshot.png)
 
-*(Bild von Version 0.3.0, Auswahlfelder sind heute Dropdowns.)*
-
 ## Grundsätze
 
 * **Sieht aus wie Windows.** Fluent-Theme von .NET, hell und dunkel folgen dem System

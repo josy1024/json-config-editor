@@ -6,7 +6,7 @@ Einstellungen in `appsettings.json` übersichtlich bearbeiten, ohne JSON anzufas
 
 Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Mehr: [für wen](docs/PRODUCT.md), [Spec](docs/SPEC.md), [Änderungen](CHANGELOG.md), [Roadmap](ROADMAP.md).
 
-![json-config-editor mit der Beispiel-App aus samples/testapp: Abschnitte links, Filter oben, Felder als Karten mit Favoritenstern, Pfadfeld mit Prüfung](docs/Screenshot.png)
+![json-config-editor mit der Beispiel-App aus samples/testapp: Abschnitte links, Filter oben, Felder als Karten mit Favoritenstern, Dropdown, Pfadfeld mit Prüfung](docs/Screenshot.png)
 
 ## Was es kann
 
@@ -15,7 +15,8 @@ Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Mehr: [für wen](docs
 * **Auto-Erkennung**: `//`-Kommentare in der `appsettings.json` werden zu Beschreibungen, Pfade werden am Key oder Wert erkannt.
 * **Descriptor** `appsettings.editor.json` (optional): Labels, Favoriten, Einheiten, Grenzen, read-only, versteckt, erweitert, Neustart-Hinweis, Pfadprüfung inkl. OneDrive-Warnung.
 * **Sofort speichern**, atomar. Unbekannte Keys, `_hinweis`-Metadaten und Listen in der User-Datei bleiben erhalten.
-* **Listen sortieren**: Listen (z. B. eine Mikro-Prioliste) zeigt der Editor mit einer nummerierten Zeile pro Eintrag, ▲ ▼ bzw. Alt+↑ ↓ ändern die Reihenfolge. Zeilentext ist die erste Text-Eigenschaft des Eintrags (z. B. `Name`), alle anderen Eigenschaften bleiben unverändert. Hinzufügen und Löschen gehen weiter im Texteditor.
+* **Listen sortieren**: Listen (z. B. eine Mikro-Prioliste) zeigt der Editor mit einer nummerierten Zeile pro Eintrag, ▲ ▼ bzw. Alt+↑ ↓ ändern die Reihenfolge. Zeilentext ist die erste Text-Eigenschaft des Eintrags (z. B. `Name`), alle anderen Eigenschaften bleiben unverändert. Hinzufügen und Löschen gehen derzeit nur im Texteditor ([geplant](ROADMAP.md)).
+* **Auswahl als Dropdown**: feste Werte aus dem Descriptor (`options`). Ein unbekannter Wert in der Datei bleibt stehen und wird markiert.
 * **Eigene Favoriten**: Stern ☆ an jedem Feld. Gespeichert in der User-Datei unter `_jsonConfigEditor.favorites`, also pro User. Solange der User keine eigenen hat, gelten die Favoriten aus dem Descriptor; eine leere eigene Liste blendet auch die Descriptor-Favoriten aus. Neue Favoriten, die die App später in den Descriptor aufnimmt, tauchen auch bei eigener Liste auf; selbst abgewählte bleiben weg.
 * Suche mit dynamischer Trefferzahl, Filter pro Abschnitt sowie "Alle", "Geändert" und "Favoriten"-Ansicht; Abschnitte ohne sichtbare Treffer werden ausgeblendet. Strg+F öffnet die Suche.
 * **F3**: Debug-Infos mit Aufruf (Kommandozeile), Version, .NET, welche JSON-Dateien benutzt werden (mit Größe und Datum), IT-Sperren, Warnungen, Log-Pfad und Inhalt der User-Datei. "Kopieren" für Tickets, Esc schließt. Die Versionszeile links unten führt zum [GitHub-Projekt](https://github.com/josy1024/json-config-editor).

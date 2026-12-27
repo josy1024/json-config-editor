@@ -27,7 +27,10 @@ Einstellungen einer App ändern, ohne JSON anzufassen und ohne dass ein Update s
 
 [PraxisRecorder](https://github.com/josy1024/audiorecord2text) (erste Anwendung) und [audiosynth](https://github.com/josy1024/audiosynth), beide als eigene EXE.
 
-## Offene Fragen
+## Was zuerst kommt
 
-1. Woran merken wir, dass er bei Anwendern ankommt? Bisher gibt es dafür kein Maß.
-2. Was kommt zuerst, mehr für Anwender (Listen bearbeiten) oder mehr für die IT (Admin-Modus)? Beides steht ungereiht in der [ROADMAP](../ROADMAP.md).
+Anwender vor IT: Als Nächstes kommt das Bearbeiten von Listen. Der Admin-Modus ist derzeit nicht so wichtig (josy1024, 27.12.2026). Reihenfolge in der [ROADMAP](../ROADMAP.md).
+
+## Offene Frage
+
+Woran merken wir, dass er bei Anwendern ankommt? Bisher gibt es dafür kein Maß.

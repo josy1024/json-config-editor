@@ -4,7 +4,12 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unreleased
 
-* Doku: README sagt jetzt, dass "Kopieren" in den Debug-Infos (F3) den Inhalt der User-Datei mitnimmt
+Am Programm selbst hat sich seit v0.5.0 nichts geändert.
+
+* README: neuer Abschnitt "Sicherheit und Daten". Wichtig: "Kopieren" in den Debug-Infos (F3) nimmt den Inhalt der User-Datei mit
+* README: aktuelles Bild, Dropdowns bei den Funktionen, Verweise auf Produkt und Roadmap
+* Doku: [für wen der Editor ist](docs/PRODUCT.md), [Design](docs/DESIGN.md), [Roadmap](ROADMAP.md) und [Release-Ablauf](RELEASING.md) neu, SPEC auf dem Stand von v0.5.0
+* Entwicklung: Jeder PR wird gebaut, getestet und mit echtem Fenster gestartet (`tools/Test-Startup.ps1`)
 
 ## v0.5.0 – 24.12.2026
 
