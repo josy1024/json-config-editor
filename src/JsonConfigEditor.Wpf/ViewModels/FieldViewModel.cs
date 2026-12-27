@@ -23,6 +23,8 @@ public sealed class FieldViewModel : ObservableObject
     // Prüfen, Speichern, Merken bei gesperrter Datei: steht in Core, hier laufen nur die Timer dazu
     private readonly FieldEdit _edit;
     private readonly DispatcherTimer _retryTimer;
+    // Zurücksetzen oder Verschieben, das auf die gesperrte Datei wartet
+    private readonly RetryingAction _fileAction = new();
 
     public FieldViewModel(ConfigField field, EditorViewModel owner) : this(field, (IFieldHost)owner) { }
 
@@ -113,6 +115,7 @@ public sealed class FieldViewModel : ObservableObject
         set
         {
             if (value == BoolValue || !CanEdit) return;
+            _fileAction.Cancel(); // neue Eingabe gewinnt gegen ein wartendes Zurücksetzen
             AfterSave(_edit.Save(JsonValue.Create(value)));
         }
     }
@@ -124,6 +127,7 @@ public sealed class FieldViewModel : ObservableObject
         {
             if (!Set(ref _text, value)) return;
             if (!CanEdit) return;
+            _fileAction.Cancel();
             _commitTimer.Stop();
             if (_edit.SetText(value)) _commitTimer.Start();
             Error = _edit.Error;
@@ -148,6 +152,7 @@ public sealed class FieldViewModel : ObservableObject
             if (value.Option == null || !CanEdit) { OnPropertyChanged(); return; } // ⚠-Eintrag ist nicht wählbar
             _selectedOptionItem = value;
             OnPropertyChanged();
+            _fileAction.Cancel();
             AfterSave(_edit.Save(value.Option.Value.DeepClone()));
             LoadOptions(); // ⚠-Eintrag verschwindet, sobald etwas Gültiges gewählt ist
         }
@@ -200,35 +205,39 @@ public sealed class FieldViewModel : ObservableObject
         OnPropertyChanged(nameof(CanReorder));
     }
 
-    /// <summary>Eintrag um <paramref name="delta"/> verschieben. true = verschoben (Fokus wandert mit).</summary>
-    internal bool Move(ListItemViewModel row, int delta)
+    /// <summary>Läuft nach jedem gelungenen Verschieben, die View setzt damit den Fokus.</summary>
+    internal Action? ListItemMoved { get; set; }
+
+    /// <summary>Verschieben wartet auf die gesperrte Datei. So lange sind ▲ ▼ aus, die Zeilen zeigen noch den alten Stand.</summary>
+    internal bool IsMoving => IsList && _fileAction.IsWaiting;
+
+    /// <summary>Eintrag um <paramref name="delta"/> verschieben.</summary>
+    internal void Move(ListItemViewModel row, int delta)
     {
-        if (!CanReorder) return false;
+        if (!CanReorder || IsMoving) return;
         var to = row.Index + delta;
-        if (to < 0 || to >= ListItems.Count) return false;
-        try
-        {
-            ConfigWriter.MoveItem(_owner.Document, Key, row.Index, row.Item.Node, delta);
-            Error = null;
-            LoadList();
-            _owner.OnFieldSaved(this);
-            RaiseState();
-            SelectedListIndex = to; // Auswahl und Fokus wandern mit (View setzt den Fokus)
-            return true;
-        }
-        catch (ListChangedException ex)
-        {
-            Log.Warn(ex.Message);
-            _owner.ReloadNow();
-            Error = "Liste wurde inzwischen geändert und neu geladen, bitte nochmal.";
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ConfigEditorException or IOException or UnauthorizedAccessException)
-        {
-            // gesperrte Datei: kein Retry, der Klick ist schnell wiederholt und die Liste bleibt, wie sie in der Datei steht
-            Error = "Nicht verschoben: " + ex.Message;
-            Log.Warn($"{Key} nicht verschoben ({_owner.Document.Paths.UserFile}): {ex.Message}");
-        }
-        return false;
+        if (to < 0 || to >= ListItems.Count) return;
+        _fileAction.Start(
+            wait => ConfigWriter.MoveItem(_owner.Document, Key, row.Index, row.Item.Node, delta, wait),
+            () =>
+            {
+                Error = null;
+                LoadList();
+                _owner.OnFieldSaved(this);
+                RaiseState();
+                SelectedListIndex = to; // Auswahl und Fokus wandern mit
+                ListItemMoved?.Invoke();
+            },
+            ex =>
+            {
+                Log.Warn($"{Key} nicht verschoben ({_owner.Document.Paths.UserFile}): {ex.Message}");
+                if (ex is ListChangedException) _owner.ReloadNow();
+                Error = ex is ListChangedException
+                    ? "Liste wurde inzwischen geändert und neu geladen, bitte nochmal."
+                    : "Nicht verschoben: " + ex.Message; // die Liste bleibt, wie sie in der Datei steht
+                CommandManager.InvalidateRequerySuggested();
+            });
+        if (IsMoving) CommandManager.InvalidateRequerySuggested();
     }
 
     public string? Error
@@ -306,7 +315,7 @@ public sealed class FieldViewModel : ObservableObject
     }
 
     /// <summary>Wert eingegeben, aber noch nicht in der Datei (Speichern schlug fehl, neuer Versuch läuft).</summary>
-    public bool HasUnsaved => _edit.HasUnsaved;
+    public bool HasUnsaved => _edit.HasUnsaved || _fileAction.IsWaiting;
 
     internal void RefreshFavoriteState()
     {
@@ -324,6 +333,7 @@ public sealed class FieldViewModel : ObservableObject
         _commitTimer.Stop();
         if (!_edit.IsPending) _retryTimer.Stop(); // gemerkter Wert: Flush versucht es jetzt gleich
         AfterSave(_edit.Flush(wait));
+        if (wait) _fileAction.Flush();
     }
 
     /// <summary>Ergebnis eines Speicherversuchs anzeigen und den Timer für den nächsten stellen.</summary>
@@ -344,17 +354,22 @@ public sealed class FieldViewModel : ObservableObject
 
     private void Reset()
     {
-        try
-        {
-            ConfigWriter.Reset(_owner.Document, Key);
-            _owner.OnFieldSaved(this);
-            LoadFromModel();
-        }
-        catch (Exception ex) when (ex is ConfigEditorException or InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            Error = "Nicht zurückgesetzt: " + ex.Message;
-            Log.Warn($"{Key} nicht zurückgesetzt: {ex.Message}");
-        }
+        // Ein getippter, noch nicht gespeicherter Wert darf nicht nach dem Zurücksetzen in die Datei
+        _commitTimer.Stop();
+        _retryTimer.Stop();
+        _fileAction.Start(
+            wait => ConfigWriter.Reset(_owner.Document, Key, wait),
+            () =>
+            {
+                _owner.OnFieldSaved(this);
+                LoadFromModel();
+            },
+            ex =>
+            {
+                Error = "Nicht zurückgesetzt: " + ex.Message;
+                Log.Warn($"{Key} nicht zurückgesetzt: {ex.Message}");
+                if (_edit.HasUnsaved) _retryTimer.Start();
+            });
     }
 
     private void Browse()
@@ -507,8 +522,8 @@ public sealed class ListItemViewModel
     public string? Detail => Item.Detail;
     public string ToolTip => Item.ToolTip;
     public bool CanReorder => _owner.CanReorder;
-    public bool CanUp => CanReorder && Index > 0;
-    public bool CanDown => CanReorder && Index < Count - 1;
+    public bool CanUp => CanReorder && !_owner.IsMoving && Index > 0;
+    public bool CanDown => CanReorder && !_owner.IsMoving && Index < Count - 1;
     public string AutomationName => $"{Label}, Position {Index + 1} von {Count}";
     public string UpName => $"{Label} nach oben";
     public string DownName => $"{Label} nach unten";
@@ -517,5 +532,5 @@ public sealed class ListItemViewModel
     public System.Windows.Input.ICommand DownCommand { get; }
 
     /// <summary>Alt+↑ / Alt+↓ in der Liste.</summary>
-    public bool Move(int delta) => _owner.Move(this, delta);
+    public void Move(int delta) => _owner.Move(this, delta);
 }

@@ -77,9 +77,9 @@ public sealed class ConfigDocument
 
     // ---------------------------------------------------------------- Laden
 
-    private Layers ReadLayers()
+    private Layers ReadLayers(bool wait = true)
     {
-        var layers = LayerReader.Read(Paths);
+        var layers = LayerReader.Read(Paths, wait);
         _seenUserText = layers.UserText;
         UserFileError = layers.UserFileError;
         MachineFileError = layers.MachineFileError;
@@ -207,9 +207,12 @@ public sealed class ConfigDocument
     /// Neue Keys tauchen erst nach neuem Öffnen auf.
     /// </summary>
     /// <returns>true, wenn sich die Menge der Keys geändert hat.</returns>
-    public bool Reload()
+    public bool Reload() => Reload(wait: true);
+
+    /// <param name="wait">false = bei gesperrter Datei sofort <see cref="FileBusyException"/>, das Dokument bleibt dann unverändert.</param>
+    internal bool Reload(bool wait)
     {
-        var layers = ReadLayers();
+        var layers = ReadLayers(wait);
         HasUnseenChanges = false;
         foreach (var f in _fields) SetValues(f, layers);
         ApplyNotesAndFavorites(layers);

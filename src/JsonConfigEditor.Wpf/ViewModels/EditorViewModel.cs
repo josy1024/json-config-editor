@@ -17,6 +17,9 @@ public sealed class EditorViewModel : ObservableObject, IFieldHost, IDisposable
     private readonly UserFileCommands _userFile;
     private readonly UserFileWatcher? _watcher;
     private readonly UserFileSync? _sync;
+    private readonly RetryingAction _favoriteWrite = new();
+    private readonly RetryingAction _reload = new();
+    private List<string>? _wantedFavorites;
     private string _search = "";
     private FieldView _view = FieldView.All;
     private bool _showAdvanced;
@@ -334,24 +337,26 @@ public sealed class EditorViewModel : ObservableObject, IFieldHost, IDisposable
     {
         if (!field.CanToggleFavorite) return;
 
-        var adding = !field.IsFavorite;
-        var keys = Favorites.Select(f => f.Key).ToList();
-        if (!adding)
-            keys.RemoveAll(k => string.Equals(k, field.Key, StringComparison.OrdinalIgnoreCase));
-        else
-            keys.Add(field.Key);
+        // Wartet noch ein Klick auf die gesperrte Datei, baut dieser darauf auf
+        var keys = _wantedFavorites ?? Favorites.Select(f => f.Key).ToList();
+        var adding = keys.RemoveAll(k => string.Equals(k, field.Key, StringComparison.OrdinalIgnoreCase)) == 0;
+        if (adding) keys.Add(field.Key);
+        _wantedFavorites = keys;
 
-        try
-        {
-            ConfigWriter.SetFavorites(Document, keys);
-            RefreshFavoriteViews();
-            Info(adding ? $"Favorit gespeichert: {field.Label}" : $"Favorit entfernt: {field.Label}");
-        }
-        catch (Exception ex) when (ex is ConfigEditorException or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException or KeyNotFoundException)
-        {
-            Log.Warn($"Favorit für {field.Key} nicht gespeichert ({Document.Paths.UserFile}): {ex.Message}");
-            Info("Favorit nicht gespeichert: " + ex.Message);
-        }
+        _favoriteWrite.Start(
+            wait => ConfigWriter.SetFavorites(Document, keys, wait),
+            () =>
+            {
+                _wantedFavorites = null;
+                RefreshFavoriteViews();
+                Info(adding ? $"Favorit gespeichert: {field.Label}" : $"Favorit entfernt: {field.Label}");
+            },
+            ex =>
+            {
+                _wantedFavorites = null;
+                Log.Warn($"Favorit für {field.Key} nicht gespeichert ({Document.Paths.UserFile}): {ex.Message}");
+                Info("Favorit nicht gespeichert: " + ex.Message);
+            });
     }
 
     private void RefreshFavoriteViews()
@@ -445,8 +450,13 @@ public sealed class EditorViewModel : ObservableObject, IFieldHost, IDisposable
 
     private void ReloadFromDisk()
     {
-        if (_sync == null) return;
-        var r = _sync.Reload();
+        if (_sync is not { } sync) return;
+        ReloadResult? result = null;
+        _reload.Start(wait => result = sync.Reload(wait), () => ShowReload(result!), ex => ShowReload(new(ReloadOutcome.Failed, ex.Message)));
+    }
+
+    private void ShowReload(ReloadResult r)
+    {
         if (r.DocumentChanged)
         {
             foreach (var f in _all) f.RefreshFromModel();
@@ -501,10 +511,13 @@ public sealed class EditorViewModel : ObservableObject, IFieldHost, IDisposable
     public void FlushAll()
     {
         foreach (var f in _all) f.FlushPending(wait: true);
+        _favoriteWrite.Flush();
     }
 
     public void Dispose()
     {
+        _reload.Cancel();
+        _favoriteWrite.Cancel();
         _sync?.Dispose();
         _watcher?.Dispose();
         _infoTimer.Stop();
