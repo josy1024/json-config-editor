@@ -6,6 +6,7 @@ using Xunit;
 namespace JsonConfigEditor.Tests;
 
 /// <summary>Selbstheilung: letzter guter Stand, ANSI-Dateien, toleranter Descriptor, sauberes atomares Schreiben.</summary>
+[Collection("SingleInstance")] // nicht parallel: SingleInstance.Timeout gilt für alle Tests
 public class SelfHealingTests
 {
     private static readonly Encoding Win1252 = GetWin1252();

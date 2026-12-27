@@ -4,6 +4,7 @@ using JsonConfigEditor.Core;
 namespace JsonConfigEditor.Tests;
 
 /// <summary>Sprung von außen: --section und --search (SPEC "Sprung zu einem Feld").</summary>
+[Collection("SingleInstance")] // nicht parallel: SingleInstance.Timeout gilt für alle Tests
 public class SearchJumpTests
 {
     // ---------------------------------------------------------------- Parameter
