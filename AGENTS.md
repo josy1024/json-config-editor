@@ -44,6 +44,7 @@ Danach die EXE wirklich starten. Der Test öffnet beide Beispiele und die Starts
 | genaues Verhalten | [docs/SPEC.md](docs/SPEC.md) |
 | für wen, was nicht | [docs/PRODUCT.md](docs/PRODUCT.md) |
 | Aussehen | [docs/DESIGN.md](docs/DESIGN.md) |
+| Sicherheit, Datenschutz | [docs/SECURITY.md](docs/SECURITY.md) |
 | was kommt | [ROADMAP.md](ROADMAP.md) |
 | Release | [RELEASING.md](RELEASING.md) |
 | in andere Apps einbinden | [docs/EINBINDEN.md](docs/EINBINDEN.md) |
