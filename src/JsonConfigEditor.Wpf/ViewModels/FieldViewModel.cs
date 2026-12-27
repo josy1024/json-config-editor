@@ -17,23 +17,20 @@ public sealed class FieldViewModel : ObservableObject
     private string? _error;
     private PathCheckResult? _pathCheck;
     private bool _isVisible = true;
-    private bool _pending;
 
-    // Speichern ging schief (Datei gesperrt …): Wert merken und später nochmal versuchen, statt ihn still zu verlieren
-    private const int MaxRetries = 20;
+    // Prüfen, Speichern, Merken bei gesperrter Datei: steht in Core, hier laufen nur die Timer dazu
+    private readonly FieldEdit _edit;
     private readonly DispatcherTimer _retryTimer;
-    private bool _hasUnsaved;
-    private JsonNode? _unsaved;
-    private int _retries;
 
     public FieldViewModel(ConfigField field, EditorViewModel owner)
     {
         Field = field;
         _owner = owner;
+        _edit = new FieldEdit(owner.Document, field);
         _commitTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _commitTimer.Tick += (_, _) => FlushPending();
         _retryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
-        _retryTimer.Tick += (_, _) => { _retryTimer.Stop(); if (_hasUnsaved && !_pending) Commit(_unsaved); };
+        _retryTimer.Tick += (_, _) => { _retryTimer.Stop(); AfterSave(_edit.Retry()); };
         ResetCommand = new RelayCommand(Reset, () => CanReset);
         ToggleFavoriteCommand = new RelayCommand(() => _owner.ToggleFavorite(this), () => CanToggleFavorite);
         BrowseCommand = new RelayCommand(Browse, () => CanEdit);
@@ -108,11 +105,11 @@ public sealed class FieldViewModel : ObservableObject
     public bool BoolValue
     {
         // noch nicht gespeichert: den gewollten Wert zeigen, nicht den alten
-        get => _hasUnsaved && _unsaved is JsonValue uv && uv.TryGetValue<bool>(out var b) ? b : Field.BoolValue ?? false;
+        get => _edit.HasUnsaved && _edit.Unsaved is JsonValue uv && uv.TryGetValue<bool>(out var b) ? b : Field.BoolValue ?? false;
         set
         {
             if (value == BoolValue || !CanEdit) return;
-            Commit(JsonValue.Create(value));
+            AfterSave(_edit.Save(JsonValue.Create(value)));
         }
     }
 
@@ -123,19 +120,9 @@ public sealed class FieldViewModel : ObservableObject
         {
             if (!Set(ref _text, value)) return;
             if (!CanEdit) return;
-            if (FieldValidator.TryParse(Field, value, CultureInfo.CurrentCulture, out _, out var err) || IsPath)
-            {
-                Error = null;
-                _pending = true;
-                _commitTimer.Stop();
-                _commitTimer.Start();
-            }
-            else
-            {
-                _pending = false;
-                _commitTimer.Stop();
-                Error = err;
-            }
+            _commitTimer.Stop();
+            if (_edit.SetText(value)) _commitTimer.Start();
+            Error = _edit.Error;
             OnPropertyChanged(nameof(InfoText));
         }
     }
@@ -157,7 +144,7 @@ public sealed class FieldViewModel : ObservableObject
             if (value.Option == null || !CanEdit) { OnPropertyChanged(); return; } // ⚠-Eintrag ist nicht wählbar
             _selectedOptionItem = value;
             OnPropertyChanged();
-            Commit(value.Option.Value.DeepClone());
+            AfterSave(_edit.Save(value.Option.Value.DeepClone()));
             LoadOptions(); // ⚠-Eintrag verschwindet, sobald etwas Gültiges gewählt ist
         }
     }
@@ -169,7 +156,7 @@ public sealed class FieldViewModel : ObservableObject
     {
         if (!IsOptions) return;
         // noch nicht gespeichert (Retry läuft): den gewollten Wert zeigen
-        var current = _hasUnsaved ? _unsaved : Field.EffectiveValue;
+        var current = _edit.HasUnsaved ? _edit.Unsaved : Field.EffectiveValue;
         var selected = Field.OptionFor(current);
         OptionItems.Clear();
         if (current is not null && selected is null)
@@ -299,9 +286,8 @@ public sealed class FieldViewModel : ObservableObject
     public void LoadFromModel()
     {
         _commitTimer.Stop();
-        _pending = false;
-        ClearUnsaved();
-        _text = FieldValidator.Format(Field, CultureInfo.CurrentCulture);
+        _retryTimer.Stop();
+        _text = _edit.Load();
         _error = null;
         CheckPath();
         LoadList();
@@ -312,20 +298,11 @@ public sealed class FieldViewModel : ObservableObject
     /// <summary>Von außen geändert: übernehmen, außer der User tippt gerade in genau diesem Feld.</summary>
     public void RefreshFromModel()
     {
-        if (_pending || _hasUnsaved) return;
-        LoadFromModel();
+        if (_edit.CanRefresh) LoadFromModel();
     }
 
     /// <summary>Wert eingegeben, aber noch nicht in der Datei (Speichern schlug fehl, neuer Versuch läuft).</summary>
-    public bool HasUnsaved => _hasUnsaved;
-
-    private void ClearUnsaved()
-    {
-        _retryTimer.Stop();
-        _hasUnsaved = false;
-        _unsaved = null;
-        _retries = 0;
-    }
+    public bool HasUnsaved => _edit.HasUnsaved;
 
     internal void RefreshFavoriteState()
     {
@@ -340,61 +317,20 @@ public sealed class FieldViewModel : ObservableObject
     public void FlushPending()
     {
         _commitTimer.Stop();
-        if (!_pending)
-        {
-            // Feld verlassen, Enter, Fenster zu: ausstehenden Wert sofort nochmal versuchen
-            if (_hasUnsaved)
-            {
-                _retryTimer.Stop();
-                Commit(_unsaved);
-            }
-            return;
-        }
-        _pending = false;
-        if (!FieldValidator.TryParse(Field, _text, CultureInfo.CurrentCulture, out var value, out var err))
-        {
-            Error = err;
-            CheckPath();
-            return;
-        }
-        Commit(value);
+        if (!_edit.IsPending) _retryTimer.Stop(); // gemerkter Wert: Flush versucht es jetzt gleich
+        AfterSave(_edit.Flush());
     }
 
-    private void Commit(JsonNode? value)
+    /// <summary>Ergebnis eines Speicherversuchs anzeigen und den Timer für den nächsten stellen.</summary>
+    private void AfterSave(SaveOutcome outcome)
     {
-        try
-        {
-            ConfigWriter.Set(_owner.Document, Key, value);
-            ClearUnsaved();
-            Error = null;
-            _owner.OnFieldSaved(this);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException)
-        {
-            // gesperrt, read-only, Liste: wird auch beim nächsten Versuch nichts
-            ClearUnsaved();
-            Error = "Nicht gespeichert: " + ex.Message;
-            Log.Warn($"{Key} nicht gespeichert ({_owner.Document.Paths.UserFile}): {ex.Message}");
-        }
-        catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
-        {
-            // Datei gerade gesperrt oder halb geschrieben: merken und gleich nochmal
-            if (!_hasUnsaved) Log.Warn($"{Key} nicht gespeichert ({_owner.Document.Paths.UserFile}), versuche es weiter: {ex.Message}");
-            _hasUnsaved = true;
-            _unsaved = value?.DeepClone();
-            if (++_retries < MaxRetries)
-            {
-                Error = "Noch nicht gespeichert, neuer Versuch läuft: " + ex.Message;
-                _retryTimer.Start();
-            }
-            else
-            {
-                Error = "Nicht gespeichert: " + ex.Message + " – Feld verlassen oder Enter versucht es nochmal.";
-                _retries = 0;
-            }
-        }
+        if (outcome == SaveOutcome.Nothing) return;
+        Error = _edit.Error;
+        if (outcome is SaveOutcome.Saved or SaveOutcome.Rejected) _retryTimer.Stop();
+        else if (outcome == SaveOutcome.RetryLater) _retryTimer.Start();
+        if (outcome == SaveOutcome.Saved) _owner.OnFieldSaved(this);
         CheckPath();
-        RaiseState();
+        if (outcome != SaveOutcome.Invalid) RaiseState();
     }
 
     private void Reset()
