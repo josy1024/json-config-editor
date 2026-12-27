@@ -1,6 +1,6 @@
 # json-config-editor – Spec
 
-Stand 21.11.2026. v0.1.0 gebaut: alles aus Abschnitt 1 bis 12, Abschnitt 13 (Später) noch offen. v0.2.0: Startseite ohne Parameter, App-Listen, Robustheit (8a, 8b). Bedienung siehe [README](../README.md).
+Stand 27.12.2026, Version 0.5.0. Beschreibt, was gebaut ist. Was noch kommt: [ROADMAP](../ROADMAP.md). Bedienung: [README](../README.md).
 
 Kernfrage: Wie macht man eine `appsettings.json` für normale Anwender übersichtlich editierbar, ohne dass sie JSON anfassen müssen und ohne dass ein Update ihre Einstellungen überschreibt?
 
@@ -30,7 +30,7 @@ Solution `JsonConfigEditor.sln`, .NET 10.
 | --- | --- | --- |
 | `JsonConfigEditor.Core` | net10.0 | Layer laden, Auto-Erkennung, Descriptor, Feldmodell, Validierung, Sparse-Write, atomares Speichern. Keine UI. |
 | `JsonConfigEditor.Wpf` | net10.0-windows (DLL) | `ConfigEditorView` (UserControl), `ConfigEditorWindow`, Fluent-Styles, Feld-Controls |
-| `JsonConfigEditor` | net10.0-windows (WinExe) | dünner Host: Kommandozeile lesen, Fenster zeigen |
+| `JsonConfigEditor.App` | net10.0-windows (WinExe, `JsonConfigEditor.exe`) | dünner Host: Kommandozeile lesen, Fenster zeigen |
 | `JsonConfigEditor.Tests` | net10.0 | xUnit für Core |
 
 UI-Technik: WPF mit dem Fluent-Theme von .NET (hell/dunkel folgt Windows). Optik orientiert sich an Karten mit Schaltern rechts, Navigation links, Suche oben (Vorbild: Hex "Labs"-Seite).
@@ -268,11 +268,11 @@ Default:
 ### Favoriten
 
 * `favorites` = Liste von Keys, in der gewünschten Reihenfolge.
-* Werden als eigener Block **"Favoriten" ganz oben** gezeigt (wie "Neu in Labs" im Vorbild). Das Feld bleibt zusätzlich in seinem Abschnitt, beide zeigen denselben Wert.
+* Kein eigener Abschnitt: Das Feld bleibt in seinem Abschnitt und trägt einen gefüllten Stern. Der Filter "Favoriten" neben "Alle" und "Geändert" zeigt nur sie.
 * Favorit schlägt `hidden` und `advanced` (Widerspruch → Warnung im Log, Favorit gewinnt).
 * Eigene Favoriten stehen in der User-Datei unter `_jsonConfigEditor.favorites`. Fehlt dieser Eintrag, gelten die Favoriten des Descriptors; eine vorhandene leere Liste entfernt auch alle Descriptor-Favoriten für diesen User.
 * Neue App-Favoriten kommen auch bei eigener Liste dazu: Beim Speichern der eigenen Favoriten merkt sich der Editor die Descriptor-Favoriten (`_jsonConfigEditor.descriptorFavorites`). Nimmt die App später einen Favoriten in den Descriptor auf, erscheint er beim User an seiner Stelle aus dem Descriptor. Was der User selbst abgewählt hat (steht im Merker), bleibt weg. Alte User-Dateien ohne Merker: alle fehlenden Descriptor-Favoriten kommen dazu, ab dem nächsten Stern-Klick gilt der Merker.
-* Ohne Descriptor erscheint der Favoriten-Block, sobald mindestens ein Feld als Favorit markiert wurde.
+* Der Filter "Favoriten" erscheint, sobald mindestens ein Feld als Favorit markiert wurde.
 
 ### Validierung des Descriptors
 
@@ -284,17 +284,17 @@ Default:
 
 ```
 ┌──────────────┬─────────────────────────────────────────────────────────────┐
-│ PraxisRec.   │  Einstellungen   [🔍 24 Einstellungen durchsuchen]  [Alle | Geändert · 3] │
+│ PraxisRec.   │  Einstellungen  [🔍 24 durchsuchen]  [Alle | Geändert · 3 | ☆ Favoriten 4] │
 │              │  (Alle 24) (Audio 3) (Ausgabe 4) (Aufnahme 8) ...           │
-│ ★ Favoriten  │                                                             │
-│ Audio        │  Favoriten                                                  │
-│ Ausgabe      │  ┌───────────────────────────┐ ┌──────────────────────────┐ │
-│ Aufnahme     │  │ Speicherort               │ │ Löschen nach (Tagen)     │ │
-│ Datenschutz  │  │ D:\Aufnahmen       [ … ]  │ │ [ 30 ] Tage   🔒 IT      │ │
+│ Audio        │                                                             │
+│ Ausgabe      │  Ausgabe                                                    │
+│              │  ┌───────────────────────────┐ ┌──────────────────────────┐ │
+│ Aufnahme     │  │ Speicherort             ★ │ │ Verlauf (Anzahl)       ☆ │ │
+│ Datenschutz  │  │ D:\Aufnahmen       [ … ]  │ │ [ 20 ]        🔒 IT      │ │
 │ Modelle      │  │ ✓ existiert, beschreibbar │ │                          │ │
 │ Live         │  └───────────────────────────┘ └──────────────────────────┘ │
 │ ...          │                                                             │
-│              │  Live  ⌄                                                    │
+│              │  Live                                                       │
 │ ☐ Erweitert  │  ┌───────────────────────────┐ ┌──────────────────────────┐ │
 │              │  │ Live aktiv          [●──] │ │ Chunk-Länge  [ 7 ] s  ↺  │ │
 │              │  │ Live-Text beim Diktieren  │ │ eigener Wert             │ │
@@ -302,9 +302,10 @@ Default:
 └──────────────┴─────────────────────────────────────────────────────────────┘
 ```
 
-* Startansicht: Favoriten oben, darunter alle Abschnitte mit einklappbarem Titel und Anzahl.
-* Links: Navigation, springt zum Abschnitt. Unten "Erweitert anzeigen".
-* Oben: Suche über Label, Beschreibung und Key. Filter-Chips pro Abschnitt mit Anzahl. Umschalter "Alle | Geändert · N" (Geändert = alles mit Herkunft "eigener Wert").
+* Startansicht: alle Abschnitte untereinander, mit Titel und Anzahl.
+* Links: Navigation, springt mit kurzer Bewegung zum Abschnitt und markiert beim Scrollen den aktuellen. Unten "Erweitert anzeigen".
+* Oben: Suche über Label, Beschreibung und Key. Filter-Chips pro Abschnitt mit Anzahl. Umschalter "Alle | Geändert · N | Favoriten N" (Geändert = alles mit Herkunft "eigener Wert"). Bei der Suche steht die Anzahl der sichtbaren Treffer daneben, Strg+F springt ins Suchfeld. Abschnitte ohne sichtbare Felder verschwinden samt Chip.
+* Aussehen, Farben und Checkliste: [DESIGN](DESIGN.md).
 * Karten zweispaltig, ab schmalem Fenster einspaltig.
 * Karte: Label (fett), Beschreibung, Bedienelement rechts, Herkunfts-Badge, ↺ (nur bei eigenem Wert), 🔒 bei readonly/gesperrt mit Tooltip "gesperrt durch IT", ⟳ bei `restartRequired`.
 * Favoriten: Konturierter Stern = kein Favorit, gefüllter goldener Stern = Favorit. Nur das Symbol bekommt den Farbakzent; keine gelbe Kartenfläche.
@@ -460,7 +461,7 @@ Lizenz beachten (Abschnitt 11): DLL einbetten = abgeleitetes Werk.
 
 * GitHub Actions bei Tag `v*`:
   * `dotnet test`
-  * `dotnet publish src/JsonConfigEditor -c Release -r win-x64 --self-contained false`
+  * `dotnet publish src/JsonConfigEditor.App -c Release -r win-x64 --self-contained false`
   * Release mit `JsonConfigEditor-<ver>-win-x64.zip` und `SHA256SUMS.txt`.
 * **Framework-dependent**: braucht die .NET 10 Desktop Runtime. Dafür ist das Zip nur wenige MB. Die aufrufende App prüft die Runtime vor dem Start (siehe PraxisRecorder-Spec).
 * Asset-Namen bleiben stabil, damit Apps die URL aus Version zusammenbauen können: `https://github.com/josy1024/json-config-editor/releases/download/v<ver>/JsonConfigEditor-<ver>-win-x64.zip`.
@@ -489,6 +490,8 @@ Unit-Tests (Core):
 * Descriptor: Favoriten in Reihenfolge, Favorit schlägt hidden, unbekannter Key → Warnung.
 * Kommandozeile: `--validate`, `--version`, Exit-Codes.
 
+CI bei jedem PR: Bau ohne Warnungen, Unit-Tests, `--validate` für beide Beispiele, Starttest mit Fenster (`tools/Test-Startup.ps1`).
+
 Manuell:
 
 * UI hell/dunkel, Fenster schmal/breit, Tastaturbedienung, Screenreader liest Labels.
@@ -496,25 +499,4 @@ Manuell:
 
 ## 13. Später
 
-* ✅ Eigene Favoriten des Users (Stern am Feld, in `_jsonConfigEditor.favorites` der User-Datei gespeichert).
-* ✅ Auswahl-Dropdown (`options`) ([Auswahl](#auswahl-options)), ab 0.4.4.
-* Datei-aus-Ordner (`optionsFromGlob`), z. B. Whisper-Modelle aus dem Modellordner.
-* ✅ Listen sortieren mit ▲ ▼ und Alt+↑ ↓ ([Listen sortieren](#listen-sortieren)). Später: Einträge hinzufügen und löschen, Vorschläge per `provider` der App (z. B. alle angesteckten Mikros).
-* IT-Admin-Modus: Machine-Datei schreiben, Werte sperren.
-* Registry/ADMX-Policies (`HKLM\Software\Policies\<App>`).
-* NuGet-Paket für die DLL, winget-Paket für die EXE.
-* Mehrsprachigkeit (UI-Texte, Descriptor-Labels pro Sprache).
-* Developermodus: später die `advanced`-Einordnung pro Feld anpassen können. Diese Editor-Metadaten bleiben getrennt von den eigentlichen Einstellungswerten; IT-Admin-Modus und Developermodus bleiben getrennte Funktionen.
-
-## 14. BUGnFeatures
-
-* ✅ Favoritenstern an jedem Feld: Outline = kein Favorit, Solid = Favorit
-* ✅ Favoriten werden in der lokalen Config der App gespeichert
-* ✅ Wenn ich in ein Einstellungen Scrolle, werden Die Abschnitte auch vom aktuellen Abschnitt markiert
-* ✅ Abschnitte Links lösen kurze "Bewegung" aus (damit der zusammenhang besser / klarer wird)
-* ✅ Favoriten: Stern konturiert = kein Favorit, gefüllt goldfarben = Favorit. Nur das Symbol bekommt den Farbakzent; keine gelbe Kartenfläche.
-* ✅ Erweiterte Einstellungen: Badge "Erweitert" und dezente neutrale Akzentlinie; Karten bleiben gleich hell und kontrastreich.
-
-* ✅ Favoriten sind kein eigener Abschnitt mehr: Ein Favoriten-Filter sitzt neben "Alle" und "Geändert"; Favoriten erscheinen in ihrer jeweiligen Sektion.
-* ✅ Bei der Suche zeigt die Kopfzeile live die Anzahl der passenden sichtbaren Einstellungen.
-* ✅ Abschnitte und ihre Filter werden ausgeblendet, wenn sie nach Suche, Änderungs- oder Erweitert-Filter keine sichtbaren Felder enthalten.
+Offene Ideen stehen in der [ROADMAP](../ROADMAP.md), Fertiges im [CHANGELOG](../CHANGELOG.md).
