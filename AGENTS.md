@@ -31,7 +31,7 @@ Danach die EXE wirklich starten. Der Test öffnet beide Beispiele und die Starts
 ## Arbeitsweise
 
 * Bedienung, Texte, Tasten und Namen entscheidet josy1024. Vorher fragen, mit Empfehlung
-* Ein Thema pro Branch und PR. Mergen, Tag und Release macht josy1024
+* Ein Thema pro Branch und PR. Bei grüner CI dürfen Agents nach `main` mergen, Tag und Release macht josy1024
 * Ein Fehler bekommt zuerst einen Test, der am alten Code rot ist. Geht das nicht (Taste, Fenster), steht der Handtest im PR
 * Ändert sich ein Verhalten, ändern sich im selben PR: SPEC, README, `--help`, [CHANGELOG](CHANGELOG.md) unter "Unreleased" und die Beispiele in `samples/`
 * Vor einer Änderung an der Oberfläche: Checkliste in [docs/DESIGN.md](docs/DESIGN.md)
