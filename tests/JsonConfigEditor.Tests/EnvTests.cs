@@ -82,7 +82,7 @@ public class EnvTests
         Assert.Equal(FieldKind.Bool, doc.Find("DEBUG")!.Kind);
         Assert.Equal(FieldKind.Number, doc.Find("FAKTOR")!.Kind);
         Assert.Equal(FieldKind.String, doc.Find("NAME")!.Kind);
-        Assert.Equal(ConfigSection.GeneralName, doc.Find("DEBUG")!.Section);
+        Assert.Equal("Netz", doc.Find("DEBUG")!.Section); // Abschnitt gilt bis zum naechsten Marker
     }
 
     [Fact]

@@ -33,7 +33,7 @@ internal sealed class EnvEntry
             return "'" + value.Replace("'", "") + "'";
         // Anführungszeichen, wenn der Wert sonst anders gelesen würde (Leerzeichen, #, Rand-Leerzeichen)
         if (quote == '"' || value.Length != value.Trim().Length || value.Contains(' ') || value.Contains('#'))
-            return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+            return "\"" + value.Replace("\"", "\\\"") + "\""; // Backslash bleibt einfach: Windows-Pfade
         return value;
     }
 }
