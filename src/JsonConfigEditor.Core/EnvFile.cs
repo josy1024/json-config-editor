@@ -53,7 +53,7 @@ internal sealed class EnvDocument
         string.Join(newline, Lines.Select(l => l is EnvEntry e ? e.Render(valueOf(e)) : (string)l)) + newline;
 }
 
-internal static partial class EnvFile
+public static partial class EnvFile
 {
     public const string UserFileName = ".env";
     public const string ExampleFileName = ".example.env";
@@ -89,7 +89,7 @@ internal static partial class EnvFile
     /// .env-Text lesen. Doppelte Keys und Zeilen, die weder Kommentar noch KEY=Wert sind,
     /// sind ein Fehler (Exit 2), nichts wird still überschrieben oder weggeworfen.
     /// </summary>
-    public static EnvDocument Parse(string text, string what)
+    internal static EnvDocument Parse(string text, string what)
     {
         var doc = new EnvDocument();
         var pending = new List<string>(); // Kommentare direkt über dem nächsten Key
@@ -238,7 +238,7 @@ internal static partial class EnvFile
     /// Werte aus der User-Datei gewinnen, neue Beispiel-Keys kommen dazu,
     /// Keys nur in der User-Datei bleiben am Ende erhalten. Ohne Beispiel gilt die User-Datei selbst als Vorlage.
     /// </summary>
-    public static string RenderMerged(EnvDocument? example, EnvDocument? user,
+    internal static string RenderMerged(EnvDocument? example, EnvDocument? user,
         IReadOnlyDictionary<string, string> overrides, string newline)
     {
         string ValueFor(string key, string fallback) =>
@@ -302,7 +302,7 @@ internal static partial class EnvFile
     }
 
     /// <summary>Zeilenende der vorhandenen Datei, sonst CRLF (Windows-Skripte).</summary>
-    public static string NewlineOf(string? text) =>
+    internal static string NewlineOf(string? text) =>
         text != null && text.Contains('\n') && !text.Contains("\r\n") ? "\n" : "\r\n";
 
     [GeneratedRegex(@"^(export\s+)?([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*)$")]

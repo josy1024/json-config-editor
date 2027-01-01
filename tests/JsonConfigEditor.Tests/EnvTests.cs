@@ -175,9 +175,8 @@ public class EnvTests
     [Fact]
     public void EnvExample_und_ExampleEnv_gleichwertig_ExampleEnv_gewinnt()
     {
-        using var t = new EnvDir()
-            .WithExample("A=aus-env-example\n")
-            .WithExample("A=aus-example-env\n", t.ExampleEnv);
+        using var t = new EnvDir().WithExample("A=aus-env-example\n");
+        t.WithExample("A=aus-example-env\n", t.ExampleEnv);
         // Positionsparameter .env: Beispiel daneben suchen, .example.env gewinnt
         var userBeside = Path.Combine(t.ExampleDir, ".env");
         var o = new ConfigEditorOptions();
