@@ -103,7 +103,7 @@ public static partial class PathChecker
     [GeneratedRegex(@"\$env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}", RegexOptions.IgnoreCase)]
     private static partial Regex PowerShellVar();
 
-    [GeneratedRegex("%[A-Za-z_][A-Za-z0-9_()]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"%[A-Za-z_][A-Za-z0-9_()]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}", RegexOptions.IgnoreCase)]
     private static partial Regex UnresolvedVar();
 }
 
