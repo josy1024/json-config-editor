@@ -1,6 +1,6 @@
 # json-config-editor – Spec
 
-Stand 28.12.2026, Version 0.5.2. Beschreibt, was gebaut ist. Was noch kommt: [ROADMAP](../ROADMAP.md). Bedienung: [README](../README.md).
+Stand 01.01.2027, Version 0.6.0. Beschreibt, was gebaut ist. Was noch kommt: [ROADMAP](../ROADMAP.md). Bedienung: [README](../README.md).
 
 Kernfrage: Wie macht man eine `appsettings.json` für normale Anwender übersichtlich editierbar, ohne dass sie JSON anfassen müssen und ohne dass ein Update ihre Einstellungen überschreibt?
 
