@@ -356,7 +356,7 @@ public static class OpenTarget
     private static readonly string[] BuildFolders = ["bin", "obj", "debug", "release", "publish", "x64", "x86", "win-x64", "app"];
 
     /// <summary>
-    /// Descriptor, Basisdatei, User-Datei (<c>*.local.json</c>) oder Ordner erkennen und in
+    /// Descriptor, Basisdatei, User-Datei (<c>*.local.json</c>), .env/.example.env/.env.example oder Ordner erkennen und in
     /// <paramref name="o"/> eintragen. Schon gesetzte Optionen bleiben. Wirft <see cref="ConfigEditorException"/> (Exit 3).
     /// </summary>
     public static void Apply(ConfigEditorOptions o, string pathOrFolder)
@@ -369,9 +369,35 @@ public static class OpenTarget
             var d = Path.Combine(full, AppCatalog.DescriptorFileName);
             var b = Path.Combine(full, "appsettings.json");
             if (File.Exists(d)) { o.DescriptorPath ??= d; return; }
-            if (!File.Exists(b))
-                throw new ConfigEditorException($"In {full} liegt weder {AppCatalog.DescriptorFileName} noch appsettings.json.", ExitCodes.BadArguments);
-            full = b;
+            if (File.Exists(b)) { full = b; }
+            else
+            {
+                // Skript-Ordner: .example.env/.env.example (Defaults) und/oder .env darin
+                var example = EnvFile.ExampleBeside(Path.Combine(full, EnvFile.UserFileName));
+                var env = Path.Combine(full, EnvFile.UserFileName);
+                if (!File.Exists(example) && !File.Exists(env))
+                    throw new ConfigEditorException($"In {full} liegt weder {AppCatalog.DescriptorFileName} noch appsettings.json noch eine .env/.example.env.", ExitCodes.BadArguments);
+                o.BasePath ??= example;
+                o.UserPath ??= env;
+                return;
+            }
+        }
+        if (EnvFile.IsEnvFileName(full))
+        {
+            if (EnvFile.IsExampleFileName(full))
+            {
+                if (!File.Exists(full)) throw new ConfigEditorException($"Datei nicht gefunden: {full}", ExitCodes.BadArguments);
+                o.BasePath ??= full;
+                o.UserPath ??= Path.Combine(Path.GetDirectoryName(full)!, EnvFile.UserFileName);
+            }
+            else
+            {
+                o.UserPath ??= full;
+                o.BasePath ??= EnvFile.ExampleBeside(full);
+                if (!File.Exists(full) && !File.Exists(o.BasePath))
+                    throw new ConfigEditorException($"Datei nicht gefunden: {full} (und keine {EnvFile.ExampleFileName}/{EnvFile.ExampleFileNameAlt} daneben)", ExitCodes.BadArguments);
+            }
+            return;
         }
         if (!File.Exists(full)) throw new ConfigEditorException($"Datei nicht gefunden: {full}", ExitCodes.BadArguments);
         if (!full.EndsWith(".json", StringComparison.OrdinalIgnoreCase))

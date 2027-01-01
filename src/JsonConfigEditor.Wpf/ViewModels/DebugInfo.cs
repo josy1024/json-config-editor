@@ -6,8 +6,9 @@ using JsonConfigEditor.Core;
 namespace JsonConfigEditor.Wpf.ViewModels;
 
 /// <summary>
-/// Text für das F3-Fenster: Aufruf, Version, welche JSON-Dateien wirklich benutzt werden, Sperren, Warnungen.
-/// Gedacht zum Kopieren in ein Ticket. Werte aus der User-Datei stehen drin (die sieht der User eh), sonst keine.
+/// Text für das F3-Fenster: Aufruf, Version, welche Dateien wirklich benutzt werden, Sperren, Warnungen.
+/// Gedacht zum Kopieren in ein Ticket. Werte aus der User-Datei stehen bei JSON drin (die sieht der User eh),
+/// im .env-Modus nie: dort stehen gern Tokens, also nur Keys und Pfade.
 /// </summary>
 internal static class DebugInfo
 {
@@ -41,8 +42,8 @@ internal static class DebugInfo
         Line("Arbeitsordner", SafeCurrentDirectory());
         sb.AppendLine();
 
-        sb.AppendLine("== JSON-Dateien (unten gewinnt) ==");
         ConfigPaths? paths = vm.HasLoadError ? TryResolve(o) : vm.Document.Paths;
+        sb.AppendLine(paths?.IsEnv == true ? "== .env-Dateien ==" : "== JSON-Dateien (unten gewinnt) ==");
         if (paths == null)
         {
             sb.AppendLine("Pfade nicht auflösbar.");
@@ -50,11 +51,19 @@ internal static class DebugInfo
         else
         {
             Line("App", paths.AppName);
-            Line("Descriptor", Describe(paths.DescriptorFile));
-            Line("1 Basis", Describe(paths.BaseFile));
-            Line("2 Machine", Describe(paths.MachineFile));
-            Line("3 User", Describe(paths.UserFile));
-            Line("4 Locked", "Abschnitt \"Locked\" in der Machine-Datei");
+            if (paths.IsEnv)
+            {
+                Line("Beispiel", Describe(paths.BaseFile));
+                Line(".env", Describe(paths.UserFile));
+            }
+            else
+            {
+                Line("Descriptor", Describe(paths.DescriptorFile));
+                Line("1 Basis", Describe(paths.BaseFile));
+                Line("2 Machine", Describe(paths.MachineFile));
+                Line("3 User", Describe(paths.UserFile));
+                Line("4 Locked", "Abschnitt \"Locked\" in der Machine-Datei");
+            }
         }
         sb.AppendLine();
 
@@ -80,7 +89,13 @@ internal static class DebugInfo
         Line("Log", Log.Enabled ? Log.CurrentFile : "aus (eingebettete DLL)");
         sb.AppendLine();
 
-        if (paths != null && File.Exists(paths.UserFile))
+        if (paths is { IsEnv: true } && !vm.HasLoadError)
+        {
+            // .env: nur Keys, nie Werte (Tokens)
+            sb.AppendLine("== Keys in der .env (Werte bleiben draußen) ==");
+            sb.AppendLine(string.Join(", ", vm.Document.Fields.Select(f => f.Key)));
+        }
+        else if (paths != null && File.Exists(paths.UserFile))
         {
             sb.AppendLine($"== Inhalt {Path.GetFileName(paths.UserFile)} ==");
             try

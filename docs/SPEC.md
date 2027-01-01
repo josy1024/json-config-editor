@@ -14,6 +14,7 @@ Ziel:
 * Layer-bewusst: Werks-Defaults, IT-Vorgaben, eigene Werte. Man sieht immer, woher ein Wert kommt.
 * Geschrieben wird nur die User-Datei, und nur das, was vom Default abweicht.
 * Generisch: jede App kann den Editor nutzen, mit oder ohne eigene Beschreibung (Descriptor).
+* .env-Dateien für Skripte bearbeiten (Abschnitt 5a): Defaults aus `.example.env`/`.env.example`, geschrieben wird die vollständige `.env`, ganz ohne JSON.
 
 Nicht-Ziel in v1:
 
@@ -281,6 +282,33 @@ Default:
 * Falscher Typ an einer Stelle (`"min": "5"`, Feld ist kein Objekt, `favorites` keine Liste …) → nur dieser Eintrag wird ignoriert, Hinweis im Editor. Kaputtes JSON (Syntax) → Descriptor nicht ladbar.
 * `--validate` meldet solche Fehler mit Exit-Code (für CI der App).
 
+## 5a. .env-Modus für Skripte
+
+Kein JSON, kein Descriptor, keine Machine-Ebene. Zwei Dateien:
+
+| Rolle | Datei | Im Editor |
+| --- | --- | --- |
+| Defaults | `.example.env` oder `.env.example` (gleichwertig, `.example.env` gewinnt) | nur lesen, wird nie geschrieben |
+| User | `.env` | **einzige Datei, die geschrieben wird, immer vollständig** |
+
+Aufruf: Positionsparameter `.env`, `.example.env`, `.env.example` oder ein Ordner, der eine davon enthält (JSON-Descriptor/`appsettings.json` im selben Ordner gewinnen wie bisher). Getrennte Ordner ausdrücklich: `--base <repo>\tools\.env.example --user %APPDATA%\<app>\.env`. Nur der Positionsparameter sucht die Defaults daneben. Fehlt die Beispiel-Datei, öffnet die `.env` allein (alle Keys eigene Werte, kein Zurücksetzen). Fehlt die `.env`, entsteht sie beim ersten Speichern aus den Defaults. Fehlen beide: Fehler. Descriptor oder `--machine` dazu: Parameterfehler (Exit 3).
+
+Felder:
+
+* `KEY=Wert` wird ein Feld, Label ist der Key. Nur Kommentarzeilen ohne Leerzeile direkt darüber werden die Beschreibung; ein Kopfblock mit Leerzeile danach (z. B. die Kopier-Anleitung in prusaslicer-lua `tools/.env.example`) bleibt Kopf, keine Beschreibung. `## Abschnitt` oder `# section: Abschnitt` beginnt einen Abschnitt, sonst "Allgemein". Keys nur in der `.env`: Abschnitt "Sonstige", nie gelöscht.
+* Typ aus dem Default-Wert: `true`/`false` bool, ganze Zahl int, Zahl mit Punkt number, pfadartig path (enthält `\`, `/`, `%VAR%`, `$env:VAR`, `${VAR}` oder Key endet auf Path/Dir/Folder/File), sonst string. Leerer Default: Text, bei Pfad-Key Pfadfeld.
+* Variablen (`$env:VAR`, `${VAR}`, `%VAR%`) werden nur für Pfadprüfung und Anzeige expandiert. Gespeichert bleibt die rohe Form, ein unveränderter Wert wird nie in einen absoluten Pfad umgeschrieben.
+* `export`-Präfix, Anführungszeichen, Leerzeichen um `=` und Inline-Kommentare werden gelesen und beim Schreiben erhalten. Doppelte Keys oder eine Zeile, die weder Kommentar noch `KEY=Wert` ist: Fehler (Exit 2), kaputte `.env` wird nie überschrieben, `--validate` meldet das.
+
+Schreiben:
+
+* Immer vollständig, nicht sparse: ein Skript liest nur die `.env`. Reihenfolge und Kommentare aus der Beispiel-Datei, Werte aus der `.env` gewinnen, neue Beispiel-Keys kommen beim nächsten Speichern dazu, eigene Keys bleiben am Ende erhalten. Ohne Beispiel-Datei gilt die `.env` selbst als Vorlage.
+* Zurücksetzen schreibt den Default-Wert zurück, der Key bleibt stehen. Herkunft: Standard / eigener Wert (= Standard, wenn gleich).
+* Atomar mit `.bak` wie bei JSON. Zeilenenden der vorhandenen `.env` bleiben, neue Datei CRLF, UTF-8 ohne BOM.
+* Kein Favoriten-Stern, keine `_jsonConfigEditor`-Metadaten, keine Sidecar-JSON. Werte nie im Log und nie in den F3-Debug-Infos (nur Keys und Pfade), in `.env` stehen gern Tokens.
+* `--validate`, `--readonly`, Single-Instance pro `.env`, Neuladen bei externer Änderung und Exit-Codes wie bei JSON.
+* Core: `EnvFile` (Parser/Merger), `ConfigPaths.Format`, Verzweigung in `LayerReader`/`ConfigWriter`/`OpenTarget`. Feldmodell, Karten, Suche und Filter bleiben dieselben. Beispiel: `samples/env/.env.example` (bereinigt nach prusaslicer-lua).
+
 ## 6. Oberfläche
 
 ```
@@ -356,7 +384,7 @@ JsonConfigEditor.exe --base <appsettings.json> [--user <pfad>] [--machine <pfad>
 
 | Parameter | Bedeutung |
 | --- | --- |
-| `<pfad>` (positional) | `*.editor.json` (oder JSON mit `formatVersion`), `appsettings.json`, `*.local.json` (Basis daneben, diese Datei wird beschrieben) oder Ordner einer App |
+| `<pfad>` (positional) | `*.editor.json` (oder JSON mit `formatVersion`), `appsettings.json`, `*.local.json` (Basis daneben, diese Datei wird beschrieben), `.env`, `.example.env`, `.env.example` oder Ordner |
 | `--descriptor <pfad>` | Descriptor ausdrücklich angeben |
 | `--base` | Basisdatei (überschreibt Descriptor) |
 | `--user` | User-Datei (überschreibt Descriptor) |
