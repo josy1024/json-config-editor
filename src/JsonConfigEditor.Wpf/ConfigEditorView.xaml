@@ -90,6 +90,7 @@
                         <!-- Rechte Spalte: Bedienelement -->
                         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource IconButton}" Command="{Binding ToggleFavoriteCommand}" IsEnabled="{Binding CanToggleFavorite}"
+                                    Visibility="{Binding ShowFavorite, Converter={StaticResource BoolToVis}}"
                                     ToolTip="{Binding FavoriteToolTip}" AutomationProperties.Name="{Binding FavoriteAutomationName}"
                                     Margin="0,0,6,0">
                                 <TextBlock Style="{StaticResource FavoriteStarIcon}" Text="{Binding FavoriteGlyph}" />

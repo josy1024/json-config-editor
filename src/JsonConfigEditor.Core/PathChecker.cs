@@ -17,7 +17,7 @@ public static partial class PathChecker
     {
         if (string.IsNullOrWhiteSpace(raw)) return new(PathSeverity.Info, "leer", null);
 
-        var expanded = expandEnv ? Environment.ExpandEnvironmentVariables(raw.Trim()) : raw.Trim();
+        var expanded = expandEnv ? ExpandVars(raw.Trim()) : raw.Trim();
         if (UnresolvedVar().Match(expanded) is { Success: true } m)
             return new(PathSeverity.Warning, $"Variable {m.Value} ist nicht gesetzt", expanded);
         if (expanded.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || HasBadNameChars(expanded))
@@ -91,7 +91,19 @@ public static partial class PathChecker
         }
     }
 
-    [GeneratedRegex("%[A-Za-z_][A-Za-z0-9_()]*%")]
+    /// <summary>%VAR%, $env:VAR und ${VAR} expandieren (Skripte schreiben alle drei Formen). Unbekannte bleiben stehen.</summary>
+    internal static string ExpandVars(string raw)
+    {
+        var expanded = Environment.ExpandEnvironmentVariables(raw);
+        expanded = PowerShellVar().Replace(expanded, m =>
+            Environment.GetEnvironmentVariable(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value) ?? m.Value);
+        return expanded;
+    }
+
+    [GeneratedRegex(@"\$env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}", RegexOptions.IgnoreCase)]
+    private static partial Regex PowerShellVar();
+
+    [GeneratedRegex(@"%[A-Za-z_][A-Za-z0-9_()]*%|\$env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}", RegexOptions.IgnoreCase)]
     private static partial Regex UnresolvedVar();
 }
 

@@ -15,7 +15,7 @@ public sealed class CommandLine
     public string? Target { get; private set; }
 
     public const string Usage = """
-        json-config-editor – appsettings.json übersichtlich bearbeiten
+        json-config-editor – appsettings.json und .env übersichtlich bearbeiten
 
         Hauptweg (alles steht im Descriptor der App):
           JsonConfigEditor.exe "<pfad>\appsettings.editor.json" [--section <Name>] [--search <Text>] [--owner-pid <pid>]
@@ -23,15 +23,19 @@ public sealed class CommandLine
         Ohne Descriptor (Auto-Erkennung):
           JsonConfigEditor.exe --base <appsettings.json> [--user <pfad>] [--machine <pfad>] [--app <Name>]
 
+        .env für Skripte (kein JSON): Defaults aus .example.env/.env.example, geschrieben wird die .env
+          JsonConfigEditor.exe "<ordner>\.env"
+          JsonConfigEditor.exe --base "<repo>\tools\.env.example" --user "%APPDATA%\<app>\.env"
+
         Ohne Parameter: liegt genau eine appsettings.editor.json neben der EXE oder im aktuellen
         Ordner, wird sie geöffnet. Sonst kommt die Startseite mit den bekannten Apps aus
           %ProgramData%\JsonConfigEditor\apps.json (IT), apps.json neben der EXE,
           %APPDATA%\JsonConfigEditor\apps.json (eigene) und den zuletzt geöffneten.
 
         Optionen:
-          <pfad>              *.editor.json, appsettings.json, *.local.json oder Ordner einer App
-          --base <pfad>       Basisdatei, wird nie geschrieben
-          --user <pfad>       User-Datei, die einzige Datei, die geschrieben wird
+          <pfad>              *.editor.json, appsettings.json, *.local.json, .env, .example.env, .env.example oder Ordner
+          --base <pfad>       Basisdatei (appsettings.json oder .example.env/.env.example), wird nie geschrieben
+          --user <pfad>       User-Datei (appsettings.local.json oder .env), die einzige Datei, die geschrieben wird
           --machine <pfad>    Vorgaben der IT, Abschnitt "Locked" = gesperrt
           --app <Name>        Default-Pfade: %APPDATA%\<Name>\appsettings.local.json, %ProgramData%\<Name>\appsettings.json
           --section <Name>    direkt bei diesem Abschnitt öffnen
@@ -105,7 +109,7 @@ public sealed class CommandLine
             }
         }
 
-        // Positionsparameter: Descriptor, appsettings.json, *.local.json oder Ordner, wird hier erkannt
+        // Positionsparameter: Descriptor, appsettings.json, *.local.json, .env oder Ordner, wird hier erkannt
         if (c.Target != null && !c.Help && !c.Version) OpenTarget.Apply(c.Options, c.Target);
         if (c.Pick && c.HasTarget)
             throw new ConfigEditorException("--pick zeigt die Startseite, dazu keinen Pfad angeben.", ExitCodes.BadArguments);
@@ -113,5 +117,6 @@ public sealed class CommandLine
     }
 
     /// <summary>Was geöffnet werden soll, steht fest. Sonst: Auto-Suche bzw. Startseite.</summary>
-    public bool HasTarget => Options.DescriptorPath != null || Options.BasePath != null;
+    public bool HasTarget => Options.DescriptorPath != null || Options.BasePath != null
+        || EnvFile.IsEnvFileName(Options.UserPath);
 }

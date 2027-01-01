@@ -73,14 +73,17 @@ public sealed class FieldViewModel : ObservableObject
     public bool IsReadOnlyField => !CanEdit;
     public bool IsFavorite => Field.IsFavorite;
     public bool IsAdvanced => Field.Advanced;
-    public bool CanToggleFavorite => !_owner.IsReadOnly && _owner.Document.UserFileError == null;
+    /// <summary>Im .env-Modus kein Stern: Favoriten bräuchten Metadaten in der Datei, die gibt es dort nicht.</summary>
+    public bool ShowFavorite => !_owner.Document.IsEnv;
+    public bool CanToggleFavorite => ShowFavorite && !_owner.IsReadOnly && _owner.Document.UserFileError == null;
     public string FavoriteGlyph => IsFavorite ? Icons.StarFill : Icons.Star;
     public string FavoriteToolTip => IsFavorite ? "Favorit entfernen" : "Als Favorit markieren";
     public string FavoriteAutomationName => IsFavorite ? $"Favorit entfernen: {Label}" : $"Als Favorit markieren: {Label}";
     /// <summary>Schloss nur bei IT-Sperre oder read-only, nicht bei Listen (die gehen im Texteditor).</summary>
     public bool ShowLock => Field.IsLocked || Field.ReadOnly || _owner.IsReadOnly;
     public bool IsChanged => Field.IsChanged;
-    public bool CanReset => Field.HasUser && CanEdit;
+    /// <summary>.env: Zurücksetzen nur, wenn der Wert vom Standard abweicht (der Key bleibt immer stehen).</summary>
+    public bool CanReset => Field.HasUser && CanEdit && (!_owner.Document.IsEnv || Field.IsChanged);
 
     public string LockToolTip => Field.IsLocked ? "Gesperrt durch die IT" : Field.ReadOnly ? "Nur lesen" : "";
 

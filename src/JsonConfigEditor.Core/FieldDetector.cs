@@ -32,7 +32,7 @@ internal static partial class FieldDetector
         !Url().IsMatch(value) // https://…, ftp://… sind Adressen, keine Pfade
         && (LooksLikePathKey(key)
         || value.Contains('\\') || value.Contains('/')
-        || EnvVar().IsMatch(value)
+        || EnvVar().IsMatch(value) || PowerShellVar().IsMatch(value)
         || DriveLetter().IsMatch(value));
 
     [GeneratedRegex(@"^\s*[A-Za-z][A-Za-z0-9+.-]+://")]
@@ -43,6 +43,9 @@ internal static partial class FieldDetector
 
     [GeneratedRegex("%[A-Za-z_][A-Za-z0-9_()]*%")]
     private static partial Regex EnvVar();
+
+    [GeneratedRegex(@"\$env:[A-Za-z_][A-Za-z0-9_]*|\$\{[A-Za-z_][A-Za-z0-9_]*\}", RegexOptions.IgnoreCase)]
+    private static partial Regex PowerShellVar();
 
     [GeneratedRegex(@"^[A-Za-z]:([\\/]|$)")]
     private static partial Regex DriveLetter();

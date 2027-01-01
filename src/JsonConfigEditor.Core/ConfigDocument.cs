@@ -30,6 +30,9 @@ public sealed class ConfigDocument
 
     public bool ReadOnly => Options.ReadOnly || WriteBlockedReason != null;
 
+    /// <summary>.env-Modus: Defaults aus .example.env/.env.example, geschrieben wird die vollständige .env, keine Favoriten.</summary>
+    public bool IsEnv => Paths.IsEnv;
+
     /// <summary>
     /// Beim Speichern stand in der User-Datei etwas, das hier noch nicht geladen ist (die App hat gerade geschrieben).
     /// Die Datei stimmt, die Felder sind veraltet, bis <see cref="Reload"/> läuft.
@@ -144,14 +147,16 @@ public sealed class ConfigDocument
             var inBase = layers.Base.Values.ContainsKey(key);
             var fd = d?.Fields.GetValueOrDefault(key);
             var top = key.Contains(':') ? key[..key.IndexOf(':')] : ConfigSection.GeneralName;
-            var sectionName = inBase || fd != null ? top : ConfigSection.OtherName;
+            var sectionName = IsEnv
+                ? inBase ? layers.EnvSections.GetValueOrDefault(key, ConfigSection.GeneralName) : ConfigSection.OtherName
+                : inBase || fd != null ? top : ConfigSection.OtherName;
 
             var field = new ConfigField { Key = key, Section = sectionName, InBase = inBase };
             SetValues(field, layers);
             var sample = field.HasBase ? field.BaseValue : field.EffectiveValue;
             field.Kind = FieldDetector.Detect(key, sample);
             if (key.EndsWith("File", StringComparison.OrdinalIgnoreCase)) field.PathKind = PathKind.File;
-            field.Label = FieldDetector.MakeLabel(key, sectionName);
+            field.Label = IsEnv ? key : FieldDetector.MakeLabel(key, sectionName);
             field.Description = layers.Comments.GetValueOrDefault(key);
             if (fd != null) DescriptorApplier.Apply(field, fd, _descriptorWarnings);
             if (field.Kind == FieldKind.Object) continue;

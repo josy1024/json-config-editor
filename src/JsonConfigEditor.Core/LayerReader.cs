@@ -22,6 +22,8 @@ internal sealed record Layers(Layer Base, Layer Machine, Layer Locked, Layer Use
     public string? UserText { get; init; }
     public string? UserFileError { get; init; }
     public string? MachineFileError { get; init; }
+    /// <summary>.env-Modus: Abschnitt je Key aus "## Name" in der Beispiel- bzw. User-Datei.</summary>
+    public Dictionary<string, string> EnvSections { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     public bool Contains(string key) =>
         Base.Values.ContainsKey(key) || Machine.Values.ContainsKey(key) || Locked.Values.ContainsKey(key) || User.Values.ContainsKey(key);
@@ -37,6 +39,7 @@ internal static class LayerReader
     /// <param name="wait">false = bei gesperrter Datei nicht warten, sondern <see cref="FileBusyException"/>. Dann ist nichts gelesen.</param>
     public static Layers Read(ConfigPaths paths, bool wait = true)
     {
+        if (paths.IsEnv) return ReadEnv(paths, wait);
         if (!File.Exists(paths.BaseFile))
             throw new ConfigEditorException($"Basisdatei nicht gefunden: {paths.BaseFile}", ExitCodes.BrokenFile);
         var notes = new List<string>();
@@ -93,6 +96,69 @@ internal static class LayerReader
             UserText = userText,
             UserFileError = userFileError,
             MachineFileError = machineFileError,
+        };
+    }
+
+    /// <summary>
+    /// .env-Modus: Beispiel-Datei = Defaults, .env = eigene Werte. Keine Machine-Ebene, keine Favoriten.
+    /// Fehlt die Beispiel-Datei, stehen alle Keys nur in der .env (kein Zurücksetzen).
+    /// Kaputte .env (doppelte Keys, falsche Zeile) = UserFileError, dann wird nie geschrieben.
+    /// </summary>
+    private static Layers ReadEnv(ConfigPaths paths, bool wait)
+    {
+        var notes = new List<string>();
+        var comments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var sections = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var baseLayer = new Layer();
+        var kinds = new Dictionary<string, FieldKind>(StringComparer.OrdinalIgnoreCase);
+
+        if (File.Exists(paths.BaseFile))
+        {
+            var example = EnvFile.Parse(ReadText(paths.BaseFile, "Beispiel-Datei", notes, wait), $"Beispiel-Datei {paths.BaseFile}");
+            foreach (var key in example.Order)
+            {
+                var e = example.Entries[key];
+                var kind = EnvFile.DetectKind(key, e.Value);
+                kinds[key] = kind;
+                baseLayer.Values[key] = EnvFile.ToNode(kind, e.Value);
+                baseLayer.Order.Add(key);
+                if (e.Description != null) comments[key] = e.Description;
+                if (e.Section != null) sections[key] = e.Section;
+            }
+            if (example.Order.Count == 0)
+                notes.Add($"Beispiel-Datei {paths.BaseFile} enthält keine Einträge.");
+        }
+
+        var user = new Layer();
+        string? userFileError = null;
+        string? userText = null;
+        if (File.Exists(paths.UserFile))
+        {
+            try
+            {
+                userText = ReadText(paths.UserFile, "User-Datei", notes, wait);
+                var env = EnvFile.Parse(userText, $"User-Datei {paths.UserFile}");
+                foreach (var key in env.Order)
+                {
+                    var e = env.Entries[key];
+                    var kind = kinds.GetValueOrDefault(key, EnvFile.DetectKind(key, e.Value));
+                    user.Values[key] = EnvFile.ToNode(kind, e.Value);
+                    user.Order.Add(key);
+                    if (!comments.ContainsKey(key) && e.Description != null) comments[key] = e.Description;
+                    if (!sections.ContainsKey(key) && e.Section != null) sections[key] = e.Section;
+                }
+            }
+            catch (Exception ex) when ((wait || ex is not FileBusyException) && ex is ConfigEditorException or IOException or UnauthorizedAccessException)
+            {
+                userFileError = ex.Message;
+            }
+        }
+
+        return new Layers(baseLayer, new Layer(), new Layer(), user, comments, notes)
+        {
+            UserText = userText,
+            UserFileError = userFileError,
+            EnvSections = sections,
         };
     }
 

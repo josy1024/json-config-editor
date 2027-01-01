@@ -4,6 +4,8 @@ Was sich pro Version geändert hat. Neueste oben. Releases mit Zip und SHA256: [
 
 ## Unreleased
 
+* Neu: .env-Modus für Skripte, ganz ohne JSON. `JsonConfigEditor.exe "<ordner>\.env"` oder `--base <repo>\tools\.env.example --user %APPDATA%\<app>\.env` öffnet die .env mit den Defaults aus `.example.env`/`.env.example` (gleichwertig, `.example.env` gewinnt). Kommentare direkt über einem Key werden Beschreibung, ein Kopfblock mit Leerzeile danach bleibt Kopf. Typen aus dem Default (Schalter, Zahl, Pfad, Text), `$env:VAR`/`${VAR}`/`%VAR%` bleiben roh gespeichert. Geschrieben wird immer die vollständige .env (Reihenfolge und Kommentare aus dem Beispiel, eigene Keys bleiben am Ende), Zurücksetzen schreibt den Default zurück. Kein Favoriten-Stern und keine Werte in Log oder F3 (Tokens). Beispiel: `samples/env/`
+
 ## v0.5.2 – 28.12.2026
 
 Das Fenster bleibt auch bei Klicks auf eine gesperrte Datei bedienbar, und Hinweise stimmen nach dem Neuladen.

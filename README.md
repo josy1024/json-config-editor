@@ -2,7 +2,7 @@
 
 <img src="docs/icon-256.png" alt="json-config-editor Icon" width="96" align="right">
 
-Einstellungen in `appsettings.json` übersichtlich bearbeiten, ohne JSON anzufassen. Schalter als Schalter, Zahlen als Zahlen, Pfade mit Durchsuchen und Prüfung. Geschrieben wird nur eine User-Datei unter `%APPDATA%`, und nur das, was vom Standard abweicht. Updates der App überschreiben also nie die Einstellungen des Users.
+Einstellungen in `appsettings.json` und `.env`-Dateien für Skripte übersichtlich bearbeiten, ohne JSON anzufassen. Schalter als Schalter, Zahlen als Zahlen, Pfade mit Durchsuchen und Prüfung. Geschrieben wird nur eine User-Datei unter `%APPDATA%`, und nur das, was vom Standard abweicht. Updates der App überschreiben also nie die Einstellungen des Users.
 
 Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Mehr: [für wen](docs/PRODUCT.md), [Spec](docs/SPEC.md), [Änderungen](CHANGELOG.md), [Roadmap](ROADMAP.md).
 
@@ -23,6 +23,7 @@ Windows, WPF mit Fluent-Theme (hell/dunkel folgt Windows). Mehr: [für wen](docs
 * Pfadfelder: 📂 öffnet den Ordner im Explorer (bei Dateien mit markierter Datei, fehlt der Ordner: der nächste vorhandene darüber), ⋯ durchsucht. Rechtsklick: Ordner öffnen, Durchsuchen, Pfad kopieren. Geht auch bei gesperrten Feldern.
 * Ändert die App die Datei selbst, lädt der Editor neu.
 * Ohne Parameter: Startseite mit bekannten Apps (IT-Liste, eigene Liste, zuletzt geöffnet).
+* **.env für Skripte**: Defaults aus `.example.env`/`.env.example`, geschrieben wird die vollständige `.env`, kein JSON, kein Descriptor. Siehe [.env-Modus](#env-modus-für-skripte).
 
 ## Aufruf
 
@@ -40,8 +41,8 @@ JsonConfigEditor.exe --base "C:\Program Files\MeineApp\appsettings.json" --app M
 
 | Option | Bedeutung |
 |---|---|
-| `<pfad>` | `*.editor.json`, `appsettings.json`, `*.local.json` oder Ordner einer App, wird erkannt |
-| `--base`, `--user`, `--machine` | Dateien direkt angeben (überschreibt Descriptor) |
+| `<pfad>` | `*.editor.json`, `appsettings.json`, `*.local.json`, `.env`, `.example.env`, `.env.example` oder Ordner, wird erkannt |
+| `--base`, `--user`, `--machine` | Dateien direkt angeben (überschreibt Descriptor). .env: `--base` Beispiel-Datei, `--user` die `.env` |
 | `--app <Name>` | Default-Pfade unter `%APPDATA%` und `%ProgramData%` |
 | `--section <Name>` | bei diesem Abschnitt öffnen |
 | `--search <Text>` | mit diesem Suchtext öffnen und das Feld mit diesem Namen hervorheben, z. B. `--section Audio --search "Latency"` (ab 0.5.0) |
@@ -134,6 +135,24 @@ PowerShell wartet bei GUI-Programmen nicht auf den Exit-Code. Für `--validate` 
 ```powershell
 .\JsonConfigEditor.exe .\appsettings.editor.json --validate | Out-Host; $LASTEXITCODE
 ```
+
+## .env-Modus für Skripte
+
+Ein Skript bringt eine Beispiel-Datei mit Defaults und Kommentaren mit, der User bearbeitet die echte `.env` im Editor. Kein JSON, kein Descriptor.
+
+```powershell
+JsonConfigEditor.exe "C:\Tools\mein-skript\.env"
+# Beispiel im Repo, echte .env in der Config (getrennte Ordner):
+JsonConfigEditor.exe --base "C:\Tools\mein-skript\tools\.env.example" --user "$env:APPDATA\mein-skript\.env"
+```
+
+* Defaults: `.example.env` oder `.env.example` (gleichwertig, `.example.env` gewinnt, wenn beide da sind). Die Beispiel-Datei wird nie geschrieben. Fehlt sie, öffnet die `.env` allein. Fehlt die `.env`, entsteht sie beim ersten Speichern aus den Defaults.
+* Kommentare ohne Leerzeile direkt über einem Key werden die Beschreibung. Ein Kopfblock, der durch eine Leerzeile getrennt ist (z. B. Kopier-Anleitung), bleibt Kopf und wird keine Beschreibung. `## Abschnitt` oder `# section: Abschnitt` beginnt einen Abschnitt.
+* Typ aus dem Default: `true`/`false` Schalter, ganze Zahl, Zahl mit Punkt, pfadartig (u. a. `$env:VAR`, `${VAR}`, `%VAR%`) Pfadfeld, sonst Text. Variablen bleiben roh in der Datei, expandiert wird nur für Prüfung und Anzeige.
+* Geschrieben wird immer die **vollständige** `.env`, nie nur Abweichungen: Reihenfolge und Kommentare aus der Beispiel-Datei, eigene Werte gewinnen, neue Beispiel-Keys kommen beim Speichern dazu, Keys nur in der `.env` bleiben am Ende unter "Sonstige". Zurücksetzen schreibt den Default-Wert zurück. Atomar mit `.bak`, Zeilenenden der vorhandenen Datei bleiben, neue Datei CRLF und UTF-8 ohne BOM.
+* `export KEY=Wert`, Anführungszeichen, Leerzeichen um `=` und Inline-Kommentare bleiben erhalten. Doppelte Keys sind ein Fehler, es wird nichts still überschrieben.
+* Kein Favoriten-Stern (keine Metadaten in der `.env`, keine Sidecar-Datei) und keine Werte in Log oder F3-Debug-Infos, dort stehen nur Keys und Pfade. In `.env` stehen gern Tokens.
+* `--validate`, `--readonly`, ein Fenster pro `.env` und Neuladen bei externer Änderung wie bei JSON. Beispiel: [samples/env/.env.example](samples/env/.env.example).
 
 ## Descriptor
 

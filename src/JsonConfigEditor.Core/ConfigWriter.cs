@@ -19,6 +19,7 @@ public static class ConfigWriter
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field);
+        if (doc.IsEnv) { SetEnv(doc, field, value, wait); return; }
         if (field.HasOptions)
         {
             // nur Werte aus der Auswahl, und immer in der Schreibweise des Descriptors ("Mic" → "mic")
@@ -45,6 +46,7 @@ public static class ConfigWriter
     {
         var field = doc.Find(key) ?? throw new KeyNotFoundException($"Feld {key} gibt's nicht.");
         EnsureWritable(doc, field);
+        if (doc.IsEnv) { ResetEnv(doc, field, wait); return; }
         var (root, before) = ReadUser(doc, wait);
         if (JsonText.RemovePath(root, field.Key)) Save(doc, root, before, wait);
         field.HasUser = false;
@@ -94,6 +96,7 @@ public static class ConfigWriter
 
     internal static void SetFavorites(ConfigDocument doc, IEnumerable<string> keys, bool wait)
     {
+        if (doc.IsEnv) throw new InvalidOperationException("Favoriten gibt es im .env-Modus nicht (keine Metadaten in der .env).");
         if (doc.ReadOnly) throw new InvalidOperationException("Nur Ansicht: " + (doc.WriteBlockedReason ?? "--readonly"));
         if (doc.UserFileError != null)
             throw new ConfigEditorException($"User-Datei ist kaputt, es wird nichts geschrieben: {doc.UserFileError}", ExitCodes.BrokenFile);
@@ -148,7 +151,8 @@ public static class ConfigWriter
         try
         {
             if (!File.Exists(bak)) return null;
-            JsonText.ParseObject(SafeFile.ReadText(bak, "Sicherung"), bak);
+            if (doc.IsEnv) EnvFile.Parse(SafeFile.ReadText(bak, "Sicherung"), $"Sicherung {bak}");
+            else JsonText.ParseObject(SafeFile.ReadText(bak, "Sicherung"), bak);
             return File.GetLastWriteTime(bak);
         }
         catch (Exception ex) when (ex is ConfigEditorException or IOException or UnauthorizedAccessException)
@@ -167,7 +171,8 @@ public static class ConfigWriter
         if (doc.ReadOnly) throw new InvalidOperationException("Nur Ansicht: " + (doc.WriteBlockedReason ?? "--readonly"));
         var bak = doc.LastGoodFile;
         var text = SafeFile.ReadText(bak, "Sicherung");
-        JsonText.ParseObject(text, $"Sicherung {bak}"); // nur zurückholen, was auch gültig ist
+        if (doc.IsEnv) EnvFile.Parse(text, $"Sicherung {bak}");
+        else JsonText.ParseObject(text, $"Sicherung {bak}"); // nur zurückholen, was auch gültig ist
 
         var path = doc.Paths.UserFile;
         string? broken = null;
@@ -181,6 +186,65 @@ public static class ConfigWriter
         doc.Reload();
         Log.Info($"User-Datei aus {bak} wiederhergestellt" + (broken != null ? $", kaputte Fassung: {broken}" : ""));
         return broken;
+    }
+
+    // ---------------------------------------------------------------- .env-Modus
+
+    /// <summary>.env: Wert setzen und die Datei vollständig schreiben (nie sparse, ein Skript liest nur diese Datei).</summary>
+    private static void SetEnv(ConfigDocument doc, ConfigField field, JsonNode? value, bool wait)
+    {
+        WriteEnv(doc, field, EnvFile.FromNode(value), wait);
+        field.HasUser = true;
+        field.UserValue = value?.DeepClone();
+    }
+
+    /// <summary>.env: Zurücksetzen schreibt den Default-Wert aus der Beispiel-Datei zurück, der Key bleibt stehen.</summary>
+    private static void ResetEnv(ConfigDocument doc, ConfigField field, bool wait)
+    {
+        if (!field.HasBase)
+            throw new InvalidOperationException($"{field.Key} steht nur in der .env, es gibt keinen Standard zum Zurücksetzen.");
+        WriteEnv(doc, field, EnvFile.FromNode(field.BaseValue), wait);
+        field.HasUser = true;
+        field.UserValue = field.BaseValue?.DeepClone();
+    }
+
+    /// <summary>
+    /// Beispiel- und User-Datei frisch lesen, vollständig zusammenführen und atomar schreiben (.bak wie bei JSON).
+    /// Was ein Skript oder der User inzwischen in die .env geschrieben hat, bleibt erhalten.
+    /// </summary>
+    private static void WriteEnv(ConfigDocument doc, ConfigField field, string rawValue, bool wait)
+    {
+        var attempts = wait ? 10 : 1;
+        var path = doc.Paths.UserFile;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        EnvDocument? example = null;
+        if (File.Exists(doc.Paths.BaseFile))
+            example = EnvFile.Parse(
+                SafeFile.ReadText(doc.Paths.BaseFile, "Beispiel-Datei", out _, ExitCodes.BrokenFile, wait ? 4 : 1),
+                $"Beispiel-Datei {doc.Paths.BaseFile}");
+
+        string? before = null;
+        EnvDocument? user = null;
+        if (File.Exists(path))
+        {
+            before = SafeFile.ReadText(path, "User-Datei", out _, ExitCodes.BrokenFile, wait ? 4 : 1);
+            user = EnvFile.Parse(before, $"User-Datei {path}");
+        }
+
+        var overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [field.Key] = rawValue };
+        var text = EnvFile.RenderMerged(example, user, overrides, EnvFile.NewlineOf(before));
+        if (!string.IsNullOrWhiteSpace(before) && before != text)
+        {
+            try { AtomicFile.WriteAllText(doc.LastGoodFile, before, attempts); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Warn($"Sicherung {doc.LastGoodFile} nicht geschrieben: {ex.Message}");
+            }
+        }
+        AtomicFile.WriteAllText(path, text, attempts);
+        doc.OnUserFileSaved(before, text);
+        Written?.Invoke(path, text);
     }
 
     private static void EnsureWritable(ConfigDocument doc, ConfigField field, bool list = false)
